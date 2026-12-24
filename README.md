@@ -25,7 +25,7 @@ The screenshot shows the random data of `plume demo`.
 - It accepts the Plausible script tags, the events API and the Stats API v2.
 - It imports the history of Plausible and of Google Analytics 4.
 - It uses no cookies and does not store IP addresses.
-- The server uses approximately 14 MB of memory when it is idle. See [the server size](docs/benchmarks.md) for your traffic.
+- The server uses approximately 17 MB of memory when it is idle. See [the server size](docs/benchmarks.md) for your traffic.
 
 ## Add the script to a site
 
@@ -259,7 +259,7 @@ Plume does not have these functions of Plausible:
 - Revenue goals
 - SMTP. The email reports need a Resend account.
 
-SQLite is a good fit for small and medium sites. For 80,000 events in one month, 1 CPU and 512 MB of memory are sufficient. A report that needs more than 120 seconds stops with an error. See [the server size](docs/benchmarks.md).
+SQLite is a good fit for small and medium sites. For 80,000 events in one month, 1 CPU and 512 MB of memory are sufficient. For 1,000,000 events, use 2 CPUs and 2 GB. A report that needs more than 120 seconds stops with an error. See [the server size](docs/benchmarks.md).
 
 ## Development
 
