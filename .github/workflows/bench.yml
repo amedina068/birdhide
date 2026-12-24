@@ -1,0 +1,46 @@
+# Measures the CPU, the memory and the disk that Birdhide needs. Run it by hand.
+# docs/benchmarks.md has the method and the results.
+name: Benchmarks
+
+on:
+    workflow_dispatch:
+        inputs:
+            image:
+                description: The image to measure. An empty value builds the image from this branch.
+                default: ''
+
+permissions:
+    contents: read
+
+jobs:
+    bench:
+        name: ${{ matrix.name }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - name: Ingest
+                      args: ingest --limits=0.25/128m,0.5/256m,1/512m,2/1g
+                    - name: Reports, 1 and 5 million events
+                      args: reports --events=1000000,5000000 --limits=0.5/256m,1/512m,2/1g
+                    - name: Reports, 12 million events
+                      args: reports --events=12000000 --limits=1/512m,1/1g,2/2g
+                    - name: Reports, 30 million events
+                      args: reports --events=30000000 --limits=1/1g,2/2g
+        env:
+            IMAGE: ${{ inputs.image }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - name: Get the image
+              run: |
+                  if [ -n "$IMAGE" ]; then docker pull --quiet "$IMAGE"; else docker build --quiet --tag birdhide:ci .; fi
+            - name: Measure
+              run: |
+                  lscpu | grep 'Model name'
+                  read -ra args <<<"$ARGS"
+                  node scripts/bench.mjs "${args[@]}" --image="${IMAGE:-birdhide:ci}" | tee results.jsonl
+                  { echo '```'; cat results.jsonl; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+              env:
+                  ARGS: ${{ matrix.args }}
