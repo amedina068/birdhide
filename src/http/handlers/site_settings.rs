@@ -36,8 +36,6 @@ pub async fn edit(site: Site) -> laravel::Result<Page> {
 pub struct Settings {
     #[validate(required, max_length(64))]
     timezone: String,
-    #[validate(required, alpha_dash, ascii, min_length(8), max_length(64))]
-    script_id: String,
     public: bool,
     #[validate(max_length(1000))]
     weekly_to: Option<String>,
@@ -64,16 +62,8 @@ pub async fn update(mut site: Site, Valid(input): Valid<Settings>) -> laravel::R
     let Some(alert_to) = reports::parse_recipients(input.alert_to.as_deref().unwrap_or_default()) else {
         invalid!(alert_to => "Enter email addresses, divided by commas.");
     };
-    let other = Site::query()
-        .filter(Site::script_id.eq(&input.script_id))
-        .first()
-        .await?;
-    if other.is_some_and(|other| other.id != site.id) {
-        invalid!(script_id => "Another site uses this script ID.");
-    }
     update!(site {
         timezone: input.timezone,
-        script_id: input.script_id,
         public: input.public,
         weekly_to: weekly_to.join(","),
         monthly_to: monthly_to.join(","),

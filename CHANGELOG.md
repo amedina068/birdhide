@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+CAUTION: Change the script tags and the API clients when you install this version. The old names do not work.
+
+- Plume has its own script, `plume.js`. The names `plausible.js`, `script.*.js`, `pa-<id>.js` and `birdhide.js` are gone. Attributes of the tag replace the file names, for example `data-local`.
+- The attribute `data-domain` is now `data-site`, and the function `plausible(...)` is now `plume(...)`.
+- An element sends an event with `data-plume-event="Signup"`, or with the class `plume-event=Signup`.
+- Plume has its own API: `/api/v1/events`, `/api/v1/query`, `/api/v1/sites` and `/api/v1/sites/<domain>/current`. The rows of a report have names. See [docs/api.md](docs/api.md).
+- The tools of the MCP server use the same new names.
+- The automatic events are `Outbound link`, `File download` and `Form submission`. An import of Plausible gives them the same names.
+
+### Removed
+
+- The Script ID of a site, and the option `--script-id` of `site:add`.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { Breakdown, type PanelProps } from './breakdown';
 import { Failure } from './failure';
 
-const UTM = ['visit:utm_campaign', 'visit:utm_source', 'visit:utm_medium', 'visit:utm_content', 'visit:utm_term'];
+const UTM = ['utm_campaign', 'utm_source', 'utm_medium', 'utm_content', 'utm_term'];
 
 const ICONS: Record<string, LucideIcon> = {
     Sources: Waypoints,
@@ -96,7 +96,7 @@ export function SourcesPanel({
     className,
     ...props
 }: PanelProps & { hasSearches: boolean; className?: string }) {
-    const [active, setActive] = useState('visit:source');
+    const [active, setActive] = useState('source');
     const [utm, setUtm] = useState(UTM[0]);
     const dimension = active === 'utm' ? utm : active;
 
@@ -105,9 +105,9 @@ export function SourcesPanel({
             className={className}
             title="Sources"
             tabs={[
-                ['visit:channel', 'Channels'],
-                ['visit:source', 'Sources'],
-                ['visit:referrer', 'Referrers'],
+                ['channel', 'Channels'],
+                ['source', 'Sources'],
+                ['referrer', 'Referrers'],
                 ['utm', 'Campaigns'],
                 ...(hasSearches ? [['search', 'Search terms'] as [string, string]] : []),
             ]}
@@ -132,18 +132,18 @@ export function SourcesPanel({
 
 /** After a filter by one browser or system, the list shows its versions. */
 export function DevicesPanel({ className, ...props }: PanelProps & { className?: string }) {
-    const [active, setActive] = useState('visit:browser');
-    const filtered = props.view.filters.some(([operator, dimension]) => operator === 'is' && dimension === active);
-    const dimension = filtered && active !== 'visit:device' ? `${active}_version` : active;
+    const [active, setActive] = useState('browser');
+    const filtered = props.view.filters.some(([dimension, operator]) => operator === 'is' && dimension === active);
+    const dimension = filtered && active !== 'device' ? `${active}_version` : active;
 
     return (
         <PanelFrame
             className={className}
             title="Devices"
             tabs={[
-                ['visit:browser', 'Browsers'],
-                ['visit:os', 'Systems'],
-                ['visit:device', 'Sizes'],
+                ['browser', 'Browsers'],
+                ['os', 'Systems'],
+                ['device', 'Sizes'],
             ]}
             active={active}
             onChange={setActive}
@@ -199,7 +199,7 @@ export function GoalsPanel({ funnels, className, ...props }: GoalsPanelProps) {
     return (
         <PanelFrame className={className} title="Goals" tabs={tabs} active={active} onChange={setActive}>
             {active === 'goals' && (
-                <Breakdown {...props} dimension="event:goal" metrics={['visitors', 'conversion_rate', 'events']} />
+                <Breakdown {...props} dimension="goal" metrics={['visitors', 'conversion_rate', 'events']} />
             )}
             {active === 'properties' && <Properties {...props} />}
             {active === 'funnels' && <Funnels funnels={funnels} {...props} />}
@@ -220,9 +220,9 @@ function Properties(props: PanelProps) {
     if (data.length === 0) return <Empty>The events of this period have no custom properties.</Empty>;
 
     const key = data.includes(selected) ? selected : data[0];
-    const dimension = `event:props:${key}`;
-    const present: Filter[] = [['is_not', dimension, ['(none)']]];
-    const filtered = view.filters.some(([, name]) => name === dimension);
+    const dimension = `prop:${key}`;
+    const present: Filter[] = [[dimension, 'is_not', ['(none)']]];
+    const filtered = view.filters.some(([name]) => name === dimension);
 
     return (
         <>
@@ -239,7 +239,7 @@ function Properties(props: PanelProps) {
 }
 
 function listQuery(view: View) {
-    return { metrics: ['visitors'], date_range: dateRange(view), filters: view.filters };
+    return { metrics: ['visitors'], period: dateRange(view), filters: view.filters };
 }
 
 function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {

@@ -97,6 +97,16 @@ fn read_csv(name: &str, input: impl Read, rows: &mut Rows) -> Result<bool, Strin
     read_plausible(report, name, reader, rows)
 }
 
+/// The automatic events of Plausible get the names that the script of Plume uses, so old and new days share one goal.
+fn event_name(name: String) -> String {
+    match name.as_str() {
+        "Outbound Link: Click" => "Outbound link".to_owned(),
+        "File Download" => "File download".to_owned(),
+        "Form: Submission" => "Form submission".to_owned(),
+        _ => name,
+    }
+}
+
 fn read_plausible(
     report: &str,
     name: &str,
@@ -198,7 +208,7 @@ fn read_plausible(
                 sums.visits += number("exits");
                 sums.started += number("exits");
             }),
-            "custom_events" => add("event", text("name"), &|sums| {
+            "custom_events" => add("event", event_name(text("name")), &|sums| {
                 sums.visitors += number("visitors");
                 sums.events += number("events");
             }),

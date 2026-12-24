@@ -86,7 +86,7 @@ export function countryName(code: string) {
 }
 
 export function valueName(dimension: string, value: string) {
-    return dimension === 'visit:country' ? countryName(value) : value;
+    return dimension === 'country' ? countryName(value) : value;
 }
 
 export function flag(code: string) {

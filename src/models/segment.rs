@@ -12,6 +12,6 @@ pub struct Segment {
     pub filters: Filters,
 }
 
-/// Filters in the format of the Stats API.
+/// Filters in the format of a query.
 #[derive(Clone, Debug, Serialize, Deserialize, db::Json)]
 pub struct Filters(pub Vec<Value>);

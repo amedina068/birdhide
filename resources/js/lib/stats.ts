@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 
-export type Filter = [operator: 'is' | 'is_not' | 'contains' | 'contains_not', dimension: string, values: string[]];
+export type Operator = 'is' | 'is_not' | 'contains' | 'contains_not';
+export type Filter = [dimension: string, operator: Operator, values: string[]];
 
 export interface Query {
     metrics: string[];
-    date_range: string | [string, string];
-    dimensions?: string[];
+    period: string | [string, string];
+    by?: string[];
     filters?: Filter[];
-    order_by?: [string, 'asc' | 'desc'][];
-    pagination?: { limit: number };
-    include?: { time_labels?: boolean; total_rows?: boolean; comparison?: string };
+    limit?: number;
+    count?: boolean;
+    labels?: boolean;
+    compare?: string;
 }
 
 export interface Row {
@@ -75,7 +77,7 @@ export function useReport<T = Report>(url: string, query: Query | null, tick = 0
     const [tries, setTries] = useState(0);
     const retry = () => setTries((count) => count + 1);
     const key = query && JSON.stringify(query);
-    const shape = `${url} ${JSON.stringify([query?.metrics, query?.dimensions])}`;
+    const shape = `${url} ${JSON.stringify([query?.metrics, query?.by])}`;
 
     useEffect(() => {
         if (!key) return;

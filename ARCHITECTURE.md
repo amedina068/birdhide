@@ -20,7 +20,7 @@ One Rust process serves the script, the APIs, the dashboard and the MCP server. 
 
 ## From a page view to a row
 
-1. The script sends the event to `POST /api/event` as plain text, so the browser sends no preflight request.
+1. The script sends the event to `POST /api/v1/events` as plain text, so the browser sends no preflight request.
 2. `src/ingest/payload.rs` reads the event. It keeps the path and the campaign tags, and it removes the rest of the query string.
 3. `src/ingest/agent.rs` drops the bots and reads the browser, the system and the device.
 4. The server calculates the visitor ID from the salt of the day, the domain, the IP address and the user agent.
@@ -30,7 +30,7 @@ A visit that crosses midnight UTC stays one visit, because the server also calcu
 
 ## From rows to a report
 
-All reports use the query engine in `src/stats/`: the dashboard, the Stats API, the MCP server and the emails. A query has metrics, dimensions, filters and a date range, as in the Stats API v2 of Plausible.
+All reports use the query engine in `src/stats/`: the dashboard, the API, the MCP server and the emails. A query has a period, metrics, dimensions and filters. See [docs/api.md](docs/api.md).
 
 The engine reads up to three sources: `visits`, `events` and `imported`. Each source returns sums for each group. The engine adds the sums and calculates the rates from them.
 
@@ -38,7 +38,7 @@ All text from a request goes into bound parameters.
 
 ## The script
 
-`resources/tracker/script.js` is the source. `npm run build:tracker` writes `script.min.js`, and the binary embeds it. The server replaces `__CONFIG__` for each script name, so one file serves `plume.js` and the names of Plausible.
+`resources/tracker/script.js` is the source. `npm run build:tracker` writes `script.min.js`, and the binary embeds it. The attributes of the script tag are the only configuration.
 
 ## Access
 

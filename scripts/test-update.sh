@@ -42,8 +42,8 @@ expect "the old version stores an event" "$(status -A 'Mozilla/5.0 (X11; Linux x
 PLUME_IMAGE="${image%:*}" PLUME_VERSION="${image##*:}" PLUME_SKIP_PULL=1 PLUME_PORT="$port" \
     ./install.sh --non-interactive >/dev/null
 expect "the update keeps the data and the key" \
-    "$(curl -s -H "Authorization: Bearer $key" "$base/api/v1/stats/realtime/visitors?site_id=example.com")" 1
+    "$(curl -s -H "Authorization: Bearer $key" "$base/api/v1/sites/example.com/current")" '{"visitors":1}'
 expect "the old container is gone" "$(docker ps -aq --filter name=birdhide --filter name=plume-old | wc -l)" 0
 expect "no second volume exists" "$(docker volume ls -q --filter name=plume | wc -l)" 0
-expect "the old script name answers" "$(status "$base/js/birdhide.js")" 200
+expect "the script answers" "$(status "$base/js/plume.js")" 200
 expect "the old command name operates" "$(docker exec plume birdhide site:list | grep -c example.com)" 1

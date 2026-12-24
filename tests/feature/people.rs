@@ -31,7 +31,7 @@ async fn an_invited_person_sees_only_the_selected_sites(app: Application) -> lar
         .await?
         .expect("a user");
     assert_eq!(ben.role, Role::Viewer);
-    let body = json!({ "metrics": ["visitors"], "date_range": "day" });
+    let body = json!({ "metrics": ["visitors"], "period": "today" });
     app.get(format!("/sites/{}", mine.domain))
         .acting_as(&ben)
         .await
@@ -176,9 +176,9 @@ async fn a_guest_cannot_send_a_query_without_limits(app: Application) -> laravel
     let site = Site::factory().public().create().await?;
     let many: Vec<String> = (0..400).map(|index| format!("Visit /{index}")).collect();
     for body in [
-        json!({ "metrics": ["visitors", "visitors"], "date_range": "day" }),
-        json!({ "metrics": ["visitors"], "date_range": ["0001-01-01", "9999-12-31"], "dimensions": ["time:minute"] }),
-        json!({ "metrics": ["visitors"], "date_range": "day", "filters": [["is", "event:goal", many]] }),
+        json!({ "metrics": ["visitors", "visitors"], "period": "today" }),
+        json!({ "metrics": ["visitors"], "period": ["0001-01-01", "9999-12-31"], "by": ["minute"] }),
+        json!({ "metrics": ["visitors"], "period": "today", "filters": [["goal", "is", many]] }),
     ] {
         app.post(format!("/sites/{}/query", site.domain))
             .json(body)

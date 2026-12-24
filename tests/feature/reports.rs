@@ -11,8 +11,7 @@ use crate::Visitor;
 async fn the_weekly_report_goes_out_one_time_on_monday(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let site = Site::factory().create().await?;
-    let settings =
-        |weekly: &str| json!({ "timezone": "UTC", "script_id": "abcdefgh1234", "public": false, "weekly_to": weekly });
+    let settings = |weekly: &str| json!({ "timezone": "UTC", "public": false, "weekly_to": weekly });
     let url = format!("/sites/{}/settings", site.domain);
     app.put(&url)
         .acting_as(&user)
@@ -58,13 +57,11 @@ async fn a_user_saves_and_deletes_a_segment(app: Application) -> laravel::Result
             .await
     };
 
-    save(json!([["is", "visit:planet", ["Mars"]]]))
+    save(json!([["planet", "is", ["Mars"]]]))
         .await
         .assert_invalid(&["filters"]);
-    save(json!([["is", "visit:country", ["MX"]]])).await.assert_redirect();
-    save(json!([["is", "visit:country", ["MX"]]]))
-        .await
-        .assert_invalid(&["name"]);
+    save(json!([["country", "is", ["MX"]]])).await.assert_redirect();
+    save(json!([["country", "is", ["MX"]]])).await.assert_invalid(&["name"]);
 
     let segment = Segment::query().first().await?.expect("the segment exists");
     app.delete(format!("{url}/{}", segment.id))
@@ -83,7 +80,7 @@ async fn an_alert_goes_out_one_time_in_twelve_hours(app: Application) -> laravel
     app.put(format!("/sites/{}/settings", site.domain))
         .acting_as(&user)
         .json(json!({
-            "timezone": "UTC", "script_id": "abcdefgh1234", "public": false,
+            "timezone": "UTC", "public": false,
             "alert_to": "ana@a.test", "alert_above": 2, "alert_below": 1,
         }))
         .await

@@ -23,7 +23,6 @@ import { cn } from '@/lib/utils';
 interface Props {
     site: {
         domain: string;
-        script_id: string;
         timezone: string;
         public: boolean;
         weekly_to: string;
@@ -100,20 +99,9 @@ export default function Settings({ site, goals, funnels, segments, app_url }: Pr
                         >
                             <CopyBox text={`<script defer src="${host}/js/plume.js"></script>`} />
                             <p className="text-muted-foreground text-sm">
-                                If the pages are on another domain, add <code>data-domain="{site.domain}"</code> to the
+                                If the pages are on another domain, add <code>data-site="{site.domain}"</code> to the
                                 tag.
                             </p>
-                            <details className="text-sm">
-                                <summary className="cursor-pointer font-medium">Use your Plausible snippet</summary>
-                                <div className="text-muted-foreground mt-3 grid grid-cols-1 gap-3">
-                                    <p>
-                                        Your snippet also works. Change only the host. For a script with the name{' '}
-                                        <code>pa-….js</code>, put its ID in the field <em>Script ID</em> of the page
-                                        General. The URL is then:
-                                    </p>
-                                    <CopyBox text={`${host}/js/pa-${site.script_id}.js`} />
-                                </div>
-                            </details>
                         </Section>
                     </Pane>
                     <SiteForm site={site} link={host + url} active={active} open={open} />
@@ -269,7 +257,6 @@ interface SiteFormProps {
 function SiteForm({ site, link, active, open }: SiteFormProps) {
     const { data, setData, put, processing, errors } = useForm({
         timezone: site.timezone,
-        script_id: site.script_id,
         public: site.public,
         weekly_to: site.weekly_to,
         monthly_to: site.monthly_to,
@@ -283,7 +270,7 @@ function SiteForm({ site, link, active, open }: SiteFormProps) {
         put(`/sites/${site.domain}/settings`, {
             preserveScroll: true,
             preserveState: true,
-            onError: (errors) => open(errors.timezone || errors.script_id ? 'general' : 'email'),
+            onError: (errors) => open(errors.timezone ? 'general' : 'email'),
         });
     }
 
@@ -296,14 +283,6 @@ function SiteForm({ site, link, active, open }: SiteFormProps) {
                         onChange={(event) => setData('timezone', event.target.value)}
                         required
                         error={errors.timezone}
-                    />
-                    <Field
-                        label="Script ID"
-                        value={data.script_id}
-                        onChange={(event) => setData('script_id', event.target.value.replace(/^pa-|\.js$/g, ''))}
-                        spellCheck={false}
-                        required
-                        error={errors.script_id}
                     />
                     <div className="flex items-center justify-between gap-4">
                         <div>

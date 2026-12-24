@@ -1,4 +1,4 @@
-//! The event body of the Plausible script. Each field has a short name (script) and a long name (events API).
+//! The body of an event. The script and the events API send the same fields.
 
 use serde_json::{Map, Value};
 use url::Url;
@@ -32,13 +32,9 @@ pub struct Payload {
 impl Payload {
     pub fn parse(body: &[u8]) -> Result<Self, &'static str> {
         let body: Map<String, Value> = serde_json::from_slice(body).map_err(|_| "The body must be a JSON object.")?;
-        let get = |short: &str, long: &str| {
-            body.get(short)
-                .or_else(|| body.get(long))
-                .filter(|value| !value.is_null())
-        };
+        let get = |field: &str| body.get(field).filter(|value| !value.is_null());
 
-        let name = match get("n", "name") {
+        let name = match get("name") {
             Some(Value::String(name)) => name.trim().to_owned(),
             Some(Value::Number(name)) => name.to_string(),
             _ => return Err("The event name is required."),
@@ -47,7 +43,7 @@ impl Payload {
             return Err("The event name must have 1 to 120 characters.");
         }
 
-        let url = get("u", "url").and_then(Value::as_str).ok_or("The url is required.")?;
+        let url = get("url").and_then(Value::as_str).ok_or("The url is required.")?;
         if url.len() > MAX_URL {
             return Err("The url is too long.");
         }
@@ -57,7 +53,7 @@ impl Payload {
         }
         let hostname = strip_www(url.host_str().unwrap_or_default()).to_lowercase();
 
-        let mut domains: Vec<String> = get("d", "domain")
+        let mut domains: Vec<String> = get("site")
             .and_then(Value::as_str)
             .unwrap_or(&hostname)
             .split(',')
@@ -68,7 +64,7 @@ impl Payload {
         domains.sort();
         domains.dedup();
         if domains.is_empty() {
-            return Err("The domain is required.");
+            return Err("The site is required.");
         }
 
         let mut path = percent_decode(url.path());
@@ -76,25 +72,24 @@ impl Payload {
         if !path.starts_with('/') {
             path.insert(0, '/');
         }
-        if get("h", "hashMode").is_some_and(|hash| hash == 1 || hash == true)
+        if get("hash") == Some(&Value::Bool(true))
             && let Some(fragment) = url.fragment()
         {
             path.push('#');
             path.push_str(fragment);
         }
 
-        let engaged_ms = body
-            .get("e")
+        let engaged_ms = get("engaged_ms")
             .and_then(whole)
             .filter(|ms| (0..=MAX_ENGAGED_MS).contains(ms));
-        let scroll = body.get("sd").and_then(whole).filter(|depth| (0..=100).contains(depth));
+        let scroll = get("scroll").and_then(whole).filter(|depth| (0..=100).contains(depth));
 
         Ok(Self {
-            props: props(get("p", "props").or_else(|| get("m", "meta")))?,
-            referrer: get("r", "referrer")
+            props: props(get("props"))?,
+            referrer: get("referrer")
                 .and_then(Value::as_str)
                 .map(|referrer| referrer.chars().take(MAX_URL).collect()),
-            interactive: get("i", "interactive") != Some(&Value::Bool(false)),
+            interactive: get("interactive") != Some(&Value::Bool(false)),
             engaged_ms: engaged_ms.unwrap_or(0),
             name,
             domains,
@@ -120,21 +115,17 @@ fn whole(value: &Value) -> Option<i64> {
 }
 
 fn props(value: Option<&Value>) -> Result<Map<String, Value>, &'static str> {
-    // The old script sends the properties as a JSON string.
-    let decoded = match value {
-        Some(Value::String(text)) => serde_json::from_str(text).unwrap_or(Value::Null),
-        Some(value) => value.clone(),
-        None => Value::Null,
-    };
-    let Value::Object(raw) = decoded else {
-        return Ok(Map::new());
+    let raw = match value {
+        Some(Value::Object(raw)) => raw,
+        Some(_) => return Err("The props must be an object."),
+        None => return Ok(Map::new()),
     };
 
     let mut props = Map::new();
     let mut size = 0;
     for (key, value) in raw {
         let value = match value {
-            Value::String(text) => text,
+            Value::String(text) => text.clone(),
             Value::Number(number) => number.to_string(),
             Value::Bool(flag) => flag.to_string(),
             _ => continue,
@@ -152,7 +143,7 @@ fn props(value: Option<&Value>) -> Result<Map<String, Value>, &'static str> {
         if props.len() == MAX_PROPS {
             break;
         }
-        props.insert(key, Value::String(value));
+        props.insert(key.clone(), Value::String(value));
     }
 
     Ok(props)
@@ -179,20 +170,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn it_reads_the_script_and_the_api_names() {
-        let script =
-            Payload::parse(br#"{"n":"pageview","u":"https://www.a.dev/caf%C3%A9?x=1","d":"a.dev","r":null}"#).unwrap();
-        let api =
-            Payload::parse(br#"{"name":"pageview","url":"https://a.dev/caf%C3%A9","domain":"www.a.dev"}"#).unwrap();
+    fn it_reads_the_path_and_the_site() {
+        let named =
+            Payload::parse(br#"{"name":"pageview","url":"https://www.a.dev/caf%C3%A9?x=1","site":"www.a.dev"}"#)
+                .unwrap();
+        let from_url = Payload::parse(br#"{"name":"pageview","url":"https://a.dev/caf%C3%A9"}"#).unwrap();
 
-        assert_eq!((script.path.as_str(), script.hostname.as_str()), ("/café", "a.dev"));
-        assert_eq!((api.path, api.domains), (script.path, script.domains));
+        assert_eq!((named.path.as_str(), named.hostname.as_str()), ("/café", "a.dev"));
+        assert_eq!((from_url.path, from_url.domains), (named.path, named.domains));
     }
 
     #[test]
     fn it_keeps_only_scalar_props() {
         let payload =
-            Payload::parse(br#"{"n":"Buy","u":"https://a.dev/","p":{"n":1,"ok":true,"list":[1],"empty":""}}"#).unwrap();
+            Payload::parse(br#"{"name":"Buy","url":"https://a.dev/","props":{"n":1,"ok":true,"list":[1],"empty":""}}"#)
+                .unwrap();
         assert_eq!(
             Value::Object(payload.props),
             serde_json::json!({"n": "1", "ok": "true"})
@@ -201,7 +193,7 @@ mod tests {
 
     #[test]
     fn a_path_starts_with_a_slash() {
-        let payload = Payload::parse(br#"{"n":"pageview","u":"x:@evil.test","d":"a.dev"}"#).unwrap();
+        let payload = Payload::parse(br#"{"name":"pageview","url":"x:@evil.test","site":"a.dev"}"#).unwrap();
         assert_eq!(payload.path, "/@evil.test");
     }
 
@@ -210,9 +202,10 @@ mod tests {
         for body in [
             "",
             "[]",
-            r#"{"n":"a"}"#,
-            r#"{"u":"https://a.dev"}"#,
-            r#"{"n":"a","u":"nope"}"#,
+            r#"{"name":"a"}"#,
+            r#"{"url":"https://a.dev"}"#,
+            r#"{"name":"a","url":"nope"}"#,
+            r#"{"name":"a","url":"https://a.dev","props":"plan"}"#,
         ] {
             assert!(Payload::parse(body.as_bytes()).is_err(), "{body}");
         }

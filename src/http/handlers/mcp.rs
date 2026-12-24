@@ -3,7 +3,7 @@
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::stats_api::allowed;
+use super::stats_api::{allowed, site_list};
 use crate::models::Site;
 use crate::search;
 use crate::stats::{
@@ -66,8 +66,8 @@ fn tools() -> Value {
     let site = json!({ "type": "string", "description": "The domain of the site, for example example.com." });
     let read_only = json!({ "readOnlyHint": true, "openWorldHint": false });
     let range = json!({
-        "description": "One of: day, 7d, 28d, 30d, 91d, month, 6mo, 12mo, year, all. Or a list with the first and the \
-            last day, for example [\"2026-01-01\", \"2026-01-31\"].",
+        "description": "One of: today, yesterday, 24h, month, last_month, year, all, a number of days such as 28d, or a \
+            number of months such as 12mo. Or a list with the first and the last day, for example [\"2026-01-01\", \"2026-01-31\"].",
         "anyOf": [
             { "type": "string" },
             { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 },
@@ -86,7 +86,7 @@ fn tools() -> Value {
         {
             "name": "current-visitors",
             "description": "Count the visitors of a site in the last five minutes.",
-            "inputSchema": { "type": "object", "properties": { "site_id": site }, "required": ["site_id"] },
+            "inputSchema": { "type": "object", "properties": { "site": site }, "required": ["site"] },
             "annotations": read_only,
         },
         {
@@ -94,37 +94,38 @@ fn tools() -> Value {
             "description": "List the search terms of Google that led to a site, from Google Search Console.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "site_id": site, "date_range": range },
-                "required": ["site_id", "date_range"],
+                "properties": { "site": site, "period": range },
+                "required": ["site", "period"],
             },
             "annotations": read_only,
         },
         {
             "name": "query-stats",
-            "description": "Read a report of a site. The arguments are the same as in the Stats API v2 of Plausible.",
+            "description": "Read a report of a site. Each row has the names of its dimensions and metrics.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "site_id": site,
+                    "site": site,
                     "metrics": list("One or more of: visitors, visits, pageviews, events, views_per_visit, bounce_rate, \
                         visit_duration, scroll_depth, time_on_page, percentage, conversion_rate, group_conversion_rate."),
-                    "date_range": range,
-                    "dimensions": list("Zero or more of: time:hour, time:day, time:week, time:month, event:page, \
-                        event:goal, event:name, event:hostname, event:props:<name>, visit:source, visit:channel, \
-                        visit:referrer, visit:utm_source, visit:utm_medium, visit:utm_campaign, visit:entry_page, \
-                        visit:exit_page, visit:country, visit:region, visit:city, visit:device, visit:browser, visit:os."),
+                    "period": range,
+                    "by": list("Zero or more of: minute, hour, day, week, month, page, entry_page, exit_page, hostname, \
+                        goal, event, prop:<name>, channel, source, referrer, utm_source, utm_medium, utm_campaign, \
+                        utm_content, utm_term, country, region, city, device, browser, browser_version, os, os_version."),
                     "filters": {
                         "type": "array",
-                        "items": { "type": "array" },
-                        "description": "A list of filters. For example [[\"is\", \"visit:country\", [\"MX\"]]]. The \
-                            operators are is, is_not, contains and contains_not.",
+                        "description": "A list of filters, for example [[\"country\", \"is\", [\"MX\"]]]. The operators are \
+                            is, is_not, contains and contains_not. To join filters, use {\"any\": [...]}, \
+                            {\"all\": [...]} or {\"not\": filter}.",
                     },
-                    "pagination": {
-                        "type": "object",
-                        "properties": { "limit": { "type": "integer", "minimum": 1, "maximum": 10_000 } },
-                    },
+                    "sort": list("Names of metrics or dimensions of the query. A minus sign before a name sorts from \
+                        high to low, for example -visitors."),
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 10_000 },
+                    "offset": { "type": "integer", "minimum": 0 },
+                    "count": { "type": "boolean", "description": "Add the number of all rows." },
+                    "compare": { "type": "string", "enum": ["previous_period", "year_over_year"] },
                 },
-                "required": ["site_id", "metrics", "date_range"],
+                "required": ["site", "metrics", "period"],
             },
             "annotations": read_only,
         },
@@ -134,19 +135,14 @@ fn tools() -> Value {
 /// Returns `None` for an unknown tool. The inner error is a message for the agent.
 async fn call(tool: &str, arguments: &Value) -> laravel::Result<Option<Result<Value, String>>> {
     if tool == "list-sites" {
-        let sites = Site::query().order_by(Site::domain.asc()).get().await?;
-        let sites: Vec<Value> = sites
-            .iter()
-            .map(|site| json!({ "domain": site.domain, "timezone": site.timezone }))
-            .collect();
-        return Ok(Some(Ok(json!({ "sites": sites }))));
+        return Ok(Some(Ok(json!({ "sites": site_list().await? }))));
     }
     if !matches!(tool, "current-visitors" | "query-stats" | "search-terms") {
         return Ok(None);
     }
 
-    let Some(domain) = arguments["site_id"].as_str() else {
-        return Ok(Some(Err("The site_id is required. Call list-sites.".to_owned())));
+    let Some(domain) = arguments["site"].as_str() else {
+        return Ok(Some(Err("The site is required. Call list-sites.".to_owned())));
     };
     let Some(site) = Site::by_domain(domain).await? else {
         return Ok(Some(Err("The site does not exist. Call list-sites.".to_owned())));
@@ -175,8 +171,10 @@ async fn call(tool: &str, arguments: &Value) -> laravel::Result<Option<Result<Va
         ));
     }
 
+    let names = body.names();
+
     Ok(Some(match stats::run(&site, body).await? {
-        Ok(report) => Ok(serde_json::to_value(report)?),
+        Ok(report) => Ok(report.named(&names)),
         Err(message) => Err(message),
     }))
 }

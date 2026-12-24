@@ -37,13 +37,13 @@ expect "the setup page closes" "$(status "$setup")" 404
 docker exec "$name" plume site:add example.com >/dev/null
 key="$(docker exec "$name" plume key:create test)"
 expect "an event is stored" "$(status -A 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140.0.0.0 Safari/537.36' \
-    -d '{"n":"pageview","u":"https://example.com/","d":"example.com"}' "$base/api/event")" 202
+    -d '{"name":"pageview","url":"https://example.com/","site":"example.com"}' "$base/api/v1/events")" 202
 visitors() {
-    curl -s -H "Authorization: Bearer $key" "$base/api/v1/stats/realtime/visitors?site_id=example.com"
+    curl -s -H "Authorization: Bearer $key" "$base/api/v1/sites/example.com/current"
 }
-expect "the visitor counts" "$(visitors)" 1
+expect "the visitor counts" "$(visitors)" '{"visitors":1}'
 expect "the MCP server needs a key" "$(status -X POST -d '{}' "$base/mcp")" 401
 
 install >/dev/null
-expect "an update keeps the data and the key" "$(visitors)" 1
+expect "an update keeps the data and the key" "$(visitors)" '{"visitors":1}'
 expect "the old container is gone" "$(docker ps -aq --filter "name=$name-old" | wc -l)" 0

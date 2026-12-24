@@ -55,7 +55,7 @@ async fn a_user_uploads_a_plausible_export(app: Application) -> laravel::Result<
     let import = status(&app, &user, &url).await?;
     assert_eq!(import["status"], "done");
     assert_eq!(import["message"], "Imported 2 days and 30 visitors.");
-    let body = json!({ "metrics": ["visitors", "pageviews"], "date_range": DAYS });
+    let body = json!({ "metrics": ["visitors", "pageviews"], "period": DAYS });
     assert_eq!(query(&app, &site, body).await?, json!([[30, 70]]));
 
     upload(&app, &user, &site, "export.zip", b"not a zip file").await?;
@@ -110,15 +110,15 @@ async fn an_export_moves_the_reports_to_another_site(app: Application) -> larave
             ]),
             json!([]),
         ),
-        (json!(["visitors", "pageviews"]), json!(["event:page"])),
-        (json!(["visitors"]), json!(["time:day"])),
-        (json!(["visitors"]), json!(["visit:source"])),
-        (json!(["visitors"]), json!(["visit:utm_campaign"])),
-        (json!(["visitors"]), json!(["visit:exit_page"])),
-        (json!(["visitors", "events"]), json!(["event:goal"])),
+        (json!(["visitors", "pageviews"]), json!(["page"])),
+        (json!(["visitors"]), json!(["day"])),
+        (json!(["visitors"]), json!(["source"])),
+        (json!(["visitors"]), json!(["utm_campaign"])),
+        (json!(["visitors"]), json!(["exit_page"])),
+        (json!(["visitors", "events"]), json!(["goal"])),
     ];
     for (metrics, dimensions) in reports {
-        let body = json!({ "metrics": metrics, "dimensions": dimensions, "date_range": DAYS });
+        let body = json!({ "metrics": metrics, "by": dimensions, "period": DAYS });
         assert_eq!(
             query(&app, &old, body.clone()).await?,
             query(&app, &new, body).await?,
@@ -155,20 +155,20 @@ async fn it_imports_a_google_analytics_property(app: Application) -> laravel::Re
     }
 
     let run = async |metrics: Value, dimension: &str| {
-        let body = json!({ "metrics": metrics, "dimensions": [dimension], "date_range": DAYS });
+        let body = json!({ "metrics": metrics, "by": [dimension], "period": DAYS });
         query(&app, &site, body).await
     };
     assert_eq!(
-        run(json!(["visitors", "visits", "pageviews", "bounce_rate"]), "time:day").await?,
+        run(json!(["visitors", "visits", "pageviews", "bounce_rate"]), "day").await?,
         json!([["2026-05-01", 8, 10, 25, 40]])
     );
     assert_eq!(
-        run(json!(["visitors"]), "visit:source").await?,
+        run(json!(["visitors"]), "source").await?,
         json!([["Direct / None", 8], ["Google", 8]])
     );
-    assert_eq!(run(json!(["visitors"]), "visit:os").await?, json!([["Mac", 8]]));
+    assert_eq!(run(json!(["visitors"]), "os").await?, json!([["Mac", 8]]));
     assert_eq!(
-        run(json!(["visitors", "events"]), "event:goal").await?,
+        run(json!(["visitors", "events"]), "goal").await?,
         json!([["sign_up", 2, 3]])
     );
 
@@ -196,7 +196,7 @@ async fn a_stopped_import_continues(app: Application) -> laravel::Result<()> {
     queue::run_due().await?;
     assert_eq!(status(&app, &user, &url).await?["status"], "done");
 
-    let body = json!({ "metrics": ["visitors"], "date_range": DAYS });
+    let body = json!({ "metrics": ["visitors"], "period": DAYS });
     assert_eq!(query(&app, &site, body).await?, json!([[8]]));
 
     Ok(())
@@ -245,8 +245,8 @@ async fn a_large_file_goes_to_the_disk_in_batches(app: Application) -> laravel::
     upload(&app, &user, &site, "imported_pages.csv", csv.as_bytes()).await?;
 
     let body = json!({
-        "metrics": ["visitors", "pageviews"], "dimensions": ["event:page"], "date_range": DAYS,
-        "filters": [["is", "event:page", ["/page-24999"]]],
+        "metrics": ["visitors", "pageviews"], "by": ["page"], "period": DAYS,
+        "filters": [["page", "is", ["/page-24999"]]],
     });
     assert_eq!(query(&app, &site, body).await?, json!([["/page-24999", 3, 6]]));
 

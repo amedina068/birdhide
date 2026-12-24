@@ -91,23 +91,23 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 const BY_DIMENSION: Record<string, LucideIcon> = {
-    'event:goal': Target,
-    'event:name': Target,
-    'event:page': FileText,
-    'visit:entry_page': FileText,
-    'visit:exit_page': FileText,
-    'visit:region': MapPin,
-    'visit:city': MapPin,
-    'visit:country': Flag,
-    'visit:browser': AppWindow,
-    'visit:os': Monitor,
-    'visit:device': Monitor,
-    'visit:channel': Compass,
-    'visit:utm_campaign': Megaphone,
-    'visit:utm_medium': Megaphone,
-    'visit:utm_content': Megaphone,
-    'visit:utm_term': Search,
-    'visit:language': Languages,
+    goal: Target,
+    event: Target,
+    page: FileText,
+    entry_page: FileText,
+    exit_page: FileText,
+    region: MapPin,
+    city: MapPin,
+    country: Flag,
+    browser: AppWindow,
+    os: Monitor,
+    device: Monitor,
+    channel: Compass,
+    utm_campaign: Megaphone,
+    utm_medium: Megaphone,
+    utm_content: Megaphone,
+    utm_term: Search,
+    language: Languages,
 };
 
 const TILE = 'grid size-6 shrink-0 place-items-center rounded-md';
@@ -127,10 +127,10 @@ export function Mark({ dimension, value }: { dimension: string; value: string })
         );
     }
 
-    const ofSource = ['visit:source', 'visit:referrer', 'visit:utm_source'].includes(dimension);
+    const ofSource = ['source', 'referrer', 'utm_source'].includes(dimension);
     if (ofSource && !ICONS[name] && !key.startsWith('(')) return <Monogram name={value} />;
     const page = dimension.endsWith('page');
-    const visit = dimension === 'event:goal' && value.startsWith('Visit ');
+    const visit = dimension === 'goal' && value.startsWith('Visit ');
     const Icon =
         page && value === '/' ? House : visit ? FileText : (ICONS[name] ?? BY_DIMENSION[dimension] ?? CircleHelp);
 

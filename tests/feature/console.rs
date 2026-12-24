@@ -21,12 +21,12 @@ async fn it_creates_a_user(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn it_adds_a_site_with_the_script_id_of_plausible(app: Application) -> laravel::Result<()> {
-    app.command("site:add example.com --timezone America/Mexico_City --script-id pa-e5ZFBCWaUa4BOWfMgoDXH")
+async fn it_adds_a_site(app: Application) -> laravel::Result<()> {
+    app.command("site:add example.com --timezone America/Mexico_City")
         .await
         .assert_successful();
     let site = Site::by_domain("example.com").await?.expect("the site exists");
-    assert_eq!(site.script_id, "e5ZFBCWaUa4BOWfMgoDXH");
+    assert_eq!(site.timezone, "America/Mexico_City");
 
     Ok(())
 }
@@ -39,7 +39,7 @@ async fn it_imports_a_plausible_export(app: Application) -> laravel::Result<()> 
         .view_from("/", "https://www.google.com/")
         .await;
 
-    let folder = std::env::temp_dir().join(format!("plume-{}", site.script_id));
+    let folder = std::env::temp_dir().join(format!("plume-{}", site.domain));
     fs::create_dir_all(&folder)?;
     let files = [
         (
@@ -75,16 +75,16 @@ async fn it_imports_a_plausible_export(app: Application) -> laravel::Result<()> 
     fs::remove_dir_all(&folder)?;
 
     let range = json!(["2026-05-01", "2026-05-03"]);
-    let body = json!({ "metrics": ["visitors", "visits", "pageviews", "bounce_rate"], "date_range": range });
+    let body = json!({ "metrics": ["visitors", "visits", "pageviews", "bounce_rate"], "period": range });
     assert_eq!(query(&app, &site, body).await?, json!([[31, 33, 71, 48]]));
 
-    let body = json!({ "metrics": ["visitors"], "date_range": range, "dimensions": ["time:day"] });
+    let body = json!({ "metrics": ["visitors"], "period": range, "by": ["day"] });
     assert_eq!(
         query(&app, &site, body).await?,
         json!([["2026-05-01", 10], ["2026-05-02", 20], ["2026-05-03", 1]])
     );
 
-    let body = json!({ "metrics": ["visitors"], "date_range": range, "dimensions": ["visit:source"] });
+    let body = json!({ "metrics": ["visitors"], "period": range, "by": ["source"] });
     assert_eq!(
         query(&app, &site, body).await?,
         json!([["Google", 8], ["Direct / None", 3]])
@@ -92,12 +92,12 @@ async fn it_imports_a_plausible_export(app: Application) -> laravel::Result<()> 
 
     let body = json!({
         "metrics": ["visitors", "scroll_depth", "time_on_page"],
-        "date_range": range,
-        "dimensions": ["event:page"],
+        "period": range,
+        "by": ["page"],
     });
     assert_eq!(query(&app, &site, body).await?, json!([["/", 11, 50, 20]]));
 
-    let body = json!({ "metrics": ["visitors", "events"], "date_range": range, "dimensions": ["event:goal"] });
+    let body = json!({ "metrics": ["visitors", "events"], "period": range, "by": ["goal"] });
     assert_eq!(query(&app, &site, body).await?, json!([["Signup", 2, 3]]));
 
     Ok(())
@@ -109,7 +109,7 @@ async fn the_demo_command_fills_a_site(app: Application) -> laravel::Result<()> 
     app.command("demo").await.assert_failed();
 
     let site = Site::by_domain("demo.example").await?.expect("the site exists");
-    let body = json!({ "metrics": ["visits", "pageviews"], "date_range": "all" });
+    let body = json!({ "metrics": ["visits", "pageviews"], "period": "all" });
     let totals = query(&app, &site, body).await?;
     assert_eq!(totals[0][0], 9_000);
     assert!(totals[0][1].as_i64() > Some(9_000));

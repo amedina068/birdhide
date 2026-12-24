@@ -5,7 +5,7 @@ Plume is a small self-hosted web analytics server. It is a Laravel for Rust appl
 ## Rules of This Project
 
 - Do not add a cookie, browser storage, a stored IP address or a request that sends visitor data to a third party. Privacy is the first feature.
-- Do not break the Plausible protocol: the script names, `POST /api/event` and `POST /api/v2/query`. Sites depend on it.
+- Plume has its own script and API (`/api/v1`). Do not add names, endpoints or formats of another product. The only exception is `src/import/`, which reads the exports of Plausible and Google Analytics.
 - Do not copy code from the Plausible server. Its license is AGPL, and this project has the MIT license.
 - All reports go through the query engine in `src/stats/`. Do not write a second path for the dashboard.
 - If you change `resources/tracker/script.js`, run `npm run build:tracker`. The server embeds `script.min.js`.
@@ -23,9 +23,9 @@ Plume is a small self-hosted web analytics server. It is a Laravel for Rust appl
 - `src/search.rs` — The search terms of Google Search Console.
 - `src/alerts.rs`, `src/backup.rs`, `src/doctor.rs` — Traffic alerts, daily backups and the `doctor` command.
 - `src/reports.rs` — Weekly and monthly emails. A tick in the server sends them.
-- `resources/js/components/dashboard/` — The dashboard. It posts the same query body as the Stats API.
+- `resources/js/components/dashboard/` — The dashboard. It posts the same query body as the API.
 - `resources/js/components/command-menu.tsx` — The menu of Ctrl+K. If you add a page, add it to this menu.
-- `docs/api.md` — The events API and the Stats API. If you change an endpoint, change this file.
+- `docs/api.md` — The API. If you change an endpoint, change this file.
 
 ## Project Layout
 

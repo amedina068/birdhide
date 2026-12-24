@@ -116,7 +116,7 @@ async function flood(duration) {
             const visitor = Math.floor(Math.random() * 50_000);
             const page = PAGES[Math.floor(Math.random() * PAGES.length)];
             const referrer = visitor % 2 ? 'https://www.google.com/' : null;
-            const body = JSON.stringify({ n: 'pageview', u: `https://${DOMAIN}${page}`, d: DOMAIN, r: referrer });
+            const body = JSON.stringify({ name: 'pageview', url: `https://${DOMAIN}${page}`, site: DOMAIN, referrer });
             const headers = {
                 Host: `localhost:${port}`,
                 'Content-Type': 'text/plain',
@@ -126,7 +126,7 @@ async function flood(duration) {
             };
             const began = performance.now();
             const request = http.request(
-                { agent, port, host: '127.0.0.1', method: 'POST', path: '/api/event', headers },
+                { agent, port, host: '127.0.0.1', method: 'POST', path: '/api/v1/events', headers },
                 (answer) => {
                     answer.resume();
                     answer.on('end', () => {
@@ -209,21 +209,21 @@ function seed(events) {
 async function dashboard(key, range, filters = []) {
     const list = (dimension) => ({
         metrics: ['visitors', 'percentage'],
-        dimensions: [dimension],
-        pagination: { limit: 10 },
+        by: [dimension],
+        limit: 10,
     });
     const queries = [
         { metrics: ['visitors', 'visits', 'pageviews', 'views_per_visit', 'bounce_rate', 'visit_duration'] },
-        { metrics: ['visitors'], dimensions: ['time:day'] },
-        ...['visit:source', 'event:page', 'visit:country', 'visit:browser'].map(list),
-        { metrics: ['visitors', 'events'], dimensions: ['event:goal'] },
+        { metrics: ['visitors'], by: ['day'] },
+        ...['source', 'page', 'country', 'browser'].map(list),
+        { metrics: ['visitors', 'events'], by: ['goal'] },
     ];
     const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
     const began = performance.now();
     await Promise.all(
         queries.map(async (query) => {
-            const body = JSON.stringify({ site_id: DOMAIN, date_range: range, filters, ...query });
-            const answer = await fetch(`http://localhost:${port}/api/v2/query`, { method: 'POST', headers, body });
+            const body = JSON.stringify({ site: DOMAIN, period: range, filters, ...query });
+            const answer = await fetch(`http://localhost:${port}/api/v1/query`, { method: 'POST', headers, body });
             const text = await answer.text();
             if (!answer.ok) throw new Error(`${answer.status} ${text}`);
         }),
@@ -261,7 +261,7 @@ async function reports() {
         for (const limit of limits) {
             const facts = { events, disk_gb, cpus: limit[0], memory: limit[1] };
             // The last case has a filter, so it reads the visits and not the totals.
-            const country = [['is', 'visit:country', ['MX']]];
+            const country = [['is', 'country', ['MX']]];
             for (const [range, filters] of [['28d'], ['12mo'], ['all'], ['28d', country], ['12mo', country]]) {
                 await start(limit);
                 spawnSync('sudo', ['sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches']);

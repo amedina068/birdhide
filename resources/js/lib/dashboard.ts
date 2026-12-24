@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import type { Filter, Query } from './stats';
+import type { Filter, Operator, Query } from './stats';
 
 export interface Site {
     domain: string;
@@ -16,7 +16,7 @@ export interface Segment {
 
 export const PERIODS: [string, string][] = [
     ['realtime', 'Last 30 minutes'],
-    ['day', 'Today'],
+    ['today', 'Today'],
     ['yesterday', 'Yesterday'],
     ['24h', 'Last 24 hours'],
     ['7d', 'Last 7 days'],
@@ -30,31 +30,31 @@ export const PERIODS: [string, string][] = [
 ];
 
 export const DIMENSIONS: Record<string, string> = {
-    'visit:channel': 'Channel',
-    'visit:source': 'Source',
-    'visit:referrer': 'Referrer',
-    'visit:utm_medium': 'UTM medium',
-    'visit:utm_source': 'UTM source',
-    'visit:utm_campaign': 'UTM campaign',
-    'visit:utm_content': 'UTM content',
-    'visit:utm_term': 'UTM term',
-    'event:page': 'Page',
-    'visit:entry_page': 'Entry page',
-    'visit:exit_page': 'Exit page',
-    'event:hostname': 'Hostname',
-    'visit:country': 'Country',
-    'visit:region': 'Region',
-    'visit:city': 'City',
-    'visit:browser': 'Browser',
-    'visit:browser_version': 'Browser version',
-    'visit:os': 'Operating system',
-    'visit:os_version': 'OS version',
-    'visit:device': 'Device',
-    'event:goal': 'Goal',
+    channel: 'Channel',
+    source: 'Source',
+    referrer: 'Referrer',
+    utm_medium: 'UTM medium',
+    utm_source: 'UTM source',
+    utm_campaign: 'UTM campaign',
+    utm_content: 'UTM content',
+    utm_term: 'UTM term',
+    page: 'Page',
+    entry_page: 'Entry page',
+    exit_page: 'Exit page',
+    hostname: 'Hostname',
+    country: 'Country',
+    region: 'Region',
+    city: 'City',
+    browser: 'Browser',
+    browser_version: 'Browser version',
+    os: 'Operating system',
+    os_version: 'OS version',
+    device: 'Device',
+    goal: 'Goal',
     search: 'Search term',
 };
 
-export const OPERATORS: [Filter[0], string][] = [
+export const OPERATORS: [Operator, string][] = [
     ['is', 'is'],
     ['is_not', 'is not'],
     ['contains', 'contains'],
@@ -62,7 +62,7 @@ export const OPERATORS: [Filter[0], string][] = [
 ];
 
 export function dimensionLabel(dimension: string) {
-    return DIMENSIONS[dimension] ?? dimension.replace('event:props:', '');
+    return DIMENSIONS[dimension] ?? dimension.replace('prop:', '');
 }
 
 export interface View {
@@ -132,17 +132,17 @@ export function useView(period: string) {
     return [view, change] as const;
 }
 
-export function dateRange(view: View): Query['date_range'] {
+export function dateRange(view: View): Query['period'] {
     return view.period === 'custom' ? [view.from, view.to] : view.period;
 }
 
 /** Replace the filter of the same dimension, because two values of one dimension never match together. */
 export function withFilter(filters: Filter[], filter: Filter): Filter[] {
-    return [...filters.filter(([, dimension]) => dimension !== filter[1]), filter];
+    return [...filters.filter(([dimension]) => dimension !== filter[0]), filter];
 }
 
 export function hasGoal(filters: Filter[]) {
-    return filters.some(([, dimension]) => dimension === 'event:goal' || dimension.startsWith('event:props:'));
+    return filters.some(([dimension]) => dimension === 'goal' || dimension.startsWith('prop:'));
 }
 
 /** The first interval is the default. */
@@ -150,7 +150,7 @@ export function intervals(view: View): string[] {
     switch (view.period) {
         case 'realtime':
             return ['minute'];
-        case 'day':
+        case 'today':
         case 'yesterday':
         case '24h':
             return ['hour'];

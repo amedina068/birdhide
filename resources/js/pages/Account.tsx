@@ -25,7 +25,7 @@ export default function Account({ keys, search }: Props) {
                         <CardHeader>
                             <CardTitle>API keys</CardTitle>
                             <CardDescription>
-                                A key can read the reports of all sites with <code>POST /api/v2/query</code>.
+                                A key can read the reports of all sites with <code>POST /api/v1/query</code>.
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="grid grid-cols-1 gap-5">

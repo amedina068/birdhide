@@ -9,7 +9,7 @@ pub struct Goal {
     pub path: String,
 }
 
-/// The name of a page goal starts with this text, as in Plausible.
+/// The name of a page goal starts with this text.
 pub const VISIT_PREFIX: &str = "Visit ";
 
 /// The path of a page goal name such as `Visit /thanks`, or `None` for a custom event.

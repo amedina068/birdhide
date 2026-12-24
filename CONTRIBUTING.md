@@ -44,7 +44,8 @@ If you change `resources/tracker/script.js`, commit the new `script.min.js`. `np
 ## Rules
 
 - Keep the privacy rules of the README. A change must not add a cookie, a stored IP address or a request to a third party.
-- Keep the Plausible protocol. Sites use the old script tags.
+- Plume has its own script and API. Do not add a compatibility layer for another product.
+- If you change a field or an endpoint, change `docs/api.md`.
 - Do not copy code from the Plausible server. Its license is AGPL, and Plume has the MIT license.
 - Add a test for each change of the server.
 - Add a line to `CHANGELOG.md` for each change that a user can see.

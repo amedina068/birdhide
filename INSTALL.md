@@ -83,12 +83,12 @@ The command prints the script tag. Put the tag in the `<head>` of each page of t
    ```sh
    KEY=$(docker exec plume plume key:create agent)
    curl -s -H "Authorization: Bearer $KEY" \
-     "https://stats.example.com/api/v1/stats/realtime/visitors?site_id=example.com"
+     "https://stats.example.com/api/v1/sites/example.com/current"
    ```
 
-The answer must be `1` or more.
+The answer is `{"visitors":1}`. The number must be `1` or more.
 
-If the answer is `0`, run `docker exec plume plume doctor`. It prints the problems and how to correct them.
+If the number is `0`, run `docker exec plume plume doctor`. It prints the problems and how to correct them.
 
 ## 7. Connect the MCP server
 

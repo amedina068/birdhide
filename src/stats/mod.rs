@@ -46,6 +46,36 @@ pub struct Meta {
     pub total_rows: Option<usize>,
 }
 
+impl Report {
+    /// The answer of the API. Each row has the names of its dimensions and metrics.
+    pub fn named(self, names: &(Vec<String>, Vec<String>)) -> Value {
+        let rows: Vec<Value> = self
+            .results
+            .into_iter()
+            .map(|entry| {
+                let dimensions = names
+                    .0
+                    .iter()
+                    .cloned()
+                    .zip(entry.dimensions.into_iter().map(Value::String));
+                Value::Object(dimensions.chain(names.1.iter().cloned().zip(entry.metrics)).collect())
+            })
+            .collect();
+        let mut answer = json!({ "rows": rows });
+        if let Some(count) = self.meta.total_rows {
+            answer["count"] = json!(count);
+        }
+        if let Some(labels) = self.meta.time_labels {
+            answer["labels"] = json!(labels);
+        }
+        if let Some(comparison) = self.comparison {
+            answer["comparison"] = comparison.named(names);
+        }
+
+        answer
+    }
+}
+
 /// The sums of one group. All fields can be added across sources.
 #[derive(Clone, Debug, Default)]
 struct Sums {

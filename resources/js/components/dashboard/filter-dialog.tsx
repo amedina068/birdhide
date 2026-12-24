@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { dateRange, DIMENSIONS, dimensionLabel, OPERATORS, type Site, type View, withFilter } from '@/lib/dashboard';
 import { flag, formatMetric, valueName } from '@/lib/format';
-import { type Filter, useReport } from '@/lib/stats';
+import { type Filter, type Operator, useReport } from '@/lib/stats';
 
 interface Props {
     site: Site;
@@ -19,38 +19,38 @@ interface Props {
 
 /** Shows the values of the period while the person types, so nobody has to know the exact value. */
 export function FilterDialog({ site, view, change, filter, onClose }: Props) {
-    const [dimension, setDimension] = useState(filter?.[1] ?? 'event:page');
-    const [operator, setOperator] = useState<Filter[0]>(filter?.[0] ?? 'is');
-    const [text, setText] = useState(filter ? filter[2].map((value) => valueName(filter[1], value)).join(', ') : '');
+    const [dimension, setDimension] = useState(filter?.[0] ?? 'page');
+    const [operator, setOperator] = useState<Operator>(filter?.[1] ?? 'is');
+    const [text, setText] = useState(filter ? filter[2].map((value) => valueName(filter[0], value)).join(', ') : '');
     const [touched, setTouched] = useState(false);
-    const others = view.filters.filter((other) => other[1] !== dimension && other !== filter);
+    const others = view.filters.filter((other) => other[0] !== dimension && other !== filter);
     const { data } = useReport(`/sites/${site.domain}/query`, {
         metrics: ['visitors'],
-        date_range: dateRange(view),
-        dimensions: [dimension],
+        period: dateRange(view),
+        by: [dimension],
         filters: others,
-        pagination: { limit: 300 },
+        limit: 300,
     });
     const search = touched ? text.trim().toLowerCase() : '';
     const values = (data?.results ?? []).filter((row) =>
         valueName(dimension, row.dimensions[0]).toLowerCase().includes(search),
     );
 
-    function apply(operator: Filter[0], values: string[]) {
+    function apply(operator: Operator, values: string[]) {
         const rest = view.filters.filter((other) => other !== filter);
-        change({ filters: withFilter(rest, [operator, dimension, values]) });
+        change({ filters: withFilter(rest, [dimension, operator, values]) });
         onClose();
     }
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        if (filter && !touched && dimension === filter[1]) return apply(operator, filter[2]);
+        if (filter && !touched && dimension === filter[0]) return apply(operator, filter[2]);
         // The person can type the name of a country, but the filter needs its code.
         const known = data?.results.find((row) => valueName(dimension, row.dimensions[0]).toLowerCase() === search);
         apply(operator, [known?.dimensions[0] ?? text.trim()]);
     }
 
-    const names = filter && !(filter[1] in DIMENSIONS) ? [filter[1]] : [];
+    const names = filter && !(filter[0] in DIMENSIONS) ? [filter[0]] : [];
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -87,7 +87,7 @@ export function FilterDialog({ site, view, change, filter, onClose }: Props) {
                         </div>
                         <div className="grid gap-1.5">
                             <Label htmlFor="filter-operator">Condition</Label>
-                            <Select value={operator} onValueChange={(value) => setOperator(value as Filter[0])}>
+                            <Select value={operator} onValueChange={(value) => setOperator(value as Operator)}>
                                 <SelectTrigger id="filter-operator" className="w-full">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -123,7 +123,7 @@ export function FilterDialog({ site, view, change, filter, onClose }: Props) {
                                         onClick={() => apply(operator, [value])}
                                         className="hover:bg-accent focus-visible:ring-ring flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11"
                                     >
-                                        {dimension === 'visit:country' && <span aria-hidden>{flag(value)}</span>}
+                                        {dimension === 'country' && <span aria-hidden>{flag(value)}</span>}
                                         <span className="min-w-0 flex-1 truncate">{valueName(dimension, value)}</span>
                                         <span className="text-muted-foreground tabular-nums">
                                             {formatMetric('visitors', row.metrics[0])}

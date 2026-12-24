@@ -192,7 +192,7 @@ export function FilterList({ site, view, change, children }: Props & { site: Sit
             aria-label="Active filters"
         >
             {view.filters.map((filter, index) => {
-                const [operator, dimension, values] = filter;
+                const [dimension, operator, values] = filter;
                 const names = values.map((value) => valueName(dimension, value));
                 const text = `${dimensionLabel(dimension)} ${OPERATORS.find(([key]) => key === operator)?.[1] ?? operator}`;
                 return (

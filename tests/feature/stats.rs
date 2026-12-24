@@ -28,8 +28,8 @@ async fn it_reports_pages(app: Application) -> laravel::Result<()> {
     let site = shop(&app).await?;
     let body = json!({
         "metrics": ["visitors", "pageviews", "bounce_rate", "percentage"],
-        "date_range": "day",
-        "dimensions": ["event:page"],
+        "period": "today",
+        "by": ["page"],
     });
     assert_eq!(
         query(&app, &site, body).await?,
@@ -53,8 +53,8 @@ async fn it_reports_goals_with_conversion_rates(app: Application) -> laravel::Re
     .await?;
     let body = json!({
         "metrics": ["visitors", "events", "conversion_rate"],
-        "date_range": "day",
-        "dimensions": ["event:goal"],
+        "period": "today",
+        "by": ["goal"],
     });
     assert_eq!(
         query(&app, &site, body).await?,
@@ -63,9 +63,9 @@ async fn it_reports_goals_with_conversion_rates(app: Application) -> laravel::Re
 
     let body = json!({
         "metrics": ["visitors", "conversion_rate", "group_conversion_rate"],
-        "date_range": "day",
-        "dimensions": ["visit:source"],
-        "filters": [["is", "event:goal", ["Signup"]]],
+        "period": "today",
+        "by": ["source"],
+        "filters": [["goal", "is", ["Signup"]]],
     });
     assert_eq!(
         query(&app, &site, body).await?,
@@ -80,14 +80,13 @@ async fn it_reports_custom_properties(app: Application) -> laravel::Result<()> {
     let site = shop(&app).await?;
     let body = json!({
         "metrics": ["visitors", "events"],
-        "date_range": "day",
-        "dimensions": ["event:props:plan"],
-        "filters": [["is", "event:goal", ["Signup"]]],
+        "period": "today",
+        "by": ["prop:plan"],
+        "filters": [["goal", "is", ["Signup"]]],
     });
     assert_eq!(query(&app, &site, body).await?, json!([["free", 1, 1], ["pro", 1, 2]]));
 
-    let body =
-        json!({ "metrics": ["visitors"], "date_range": "day", "filters": [["is", "event:props:plan", ["pro"]]] });
+    let body = json!({ "metrics": ["visitors"], "period": "today", "filters": [["prop:plan", "is", ["pro"]]] });
     assert_eq!(query(&app, &site, body).await?, json!([[1]]));
 
     Ok(())
@@ -97,22 +96,19 @@ async fn it_reports_custom_properties(app: Application) -> laravel::Result<()> {
 async fn filters_combine(app: Application) -> laravel::Result<()> {
     let site = shop(&app).await?;
     let cases = [
-        (json!([["is", "event:page", ["/pricing"]]]), 2),
-        (json!([["is_not", "visit:source", ["Google", "Direct / None"]]]), 1),
-        (json!([["contains", "event:page", ["BLOG"]]]), 1),
-        (json!([["contains_not", "event:page", ["blog", "pricing"]]]), 2),
+        (json!([["page", "is", ["/pricing"]]]), 2),
+        (json!([["source", "is_not", ["Google", "Direct / None"]]]), 1),
+        (json!([["page", "contains", ["BLOG"]]]), 1),
+        (json!([["page", "contains_not", ["blog", "pricing"]]]), 2),
         (
-            json!([[
-                "or",
-                [["is", "visit:source", ["Google"]], ["is", "event:page", ["/blog/a"]]]
-            ]]),
+            json!([{ "any": [["source", "is", ["Google"]], ["page", "is", ["/blog/a"]]] }]),
             2,
         ),
-        (json!([["not", ["is", "visit:source", ["Google"]]]]), 3),
-        (json!([["is", "event:page", ["' OR 1=1 --"]]]), 0),
+        (json!([{ "not": ["source", "is", "Google"] }]), 3),
+        (json!([["page", "is", ["' OR 1=1 --"]]]), 0),
     ];
     for (filters, visitors) in cases {
-        let body = json!({ "metrics": ["visitors"], "date_range": "day", "filters": filters });
+        let body = json!({ "metrics": ["visitors"], "period": "today", "filters": filters });
         assert_eq!(query(&app, &site, body).await?, json!([[visitors]]), "{filters}");
     }
 
@@ -134,24 +130,21 @@ async fn days_use_the_time_zone_of_the_site(app: Application) -> laravel::Result
 
     let body = json!({
         "metrics": ["visitors"],
-        "date_range": ["2026-05-03", "2026-05-05"],
-        "dimensions": ["time:day"],
-        "include": { "time_labels": true },
+        "period": ["2026-05-03", "2026-05-05"],
+        "by": ["day"],
+        "labels": true,
     });
     let report = report(&app, &site, body).await?;
+    assert_eq!(report["labels"], json!(["2026-05-03", "2026-05-04", "2026-05-05"]));
     assert_eq!(
-        report["meta"]["time_labels"],
-        json!(["2026-05-03", "2026-05-04", "2026-05-05"])
-    );
-    assert_eq!(
-        report["results"],
+        report["rows"],
         json!([
-            { "dimensions": ["2026-05-04"], "metrics": [1] },
-            { "dimensions": ["2026-05-05"], "metrics": [1] },
+            { "day": "2026-05-04", "visitors": 1 },
+            { "day": "2026-05-05", "visitors": 1 },
         ])
     );
 
-    let body = json!({ "metrics": ["visitors"], "date_range": "day", "dimensions": ["time:hour"] });
+    let body = json!({ "metrics": ["visitors"], "period": "today", "by": ["hour"] });
     assert_eq!(query(&app, &site, body).await?, json!([["2026-05-05 00:00:00", 1]]));
 
     Ok(())
@@ -166,27 +159,26 @@ async fn it_compares_with_the_previous_period(app: Application) -> laravel::Resu
     Visitor::new(&app, &site, 1).view("/").await;
     Visitor::new(&app, &site, 2).view("/").await;
 
-    let body = json!({ "metrics": ["visitors"], "date_range": "day", "include": { "comparison": "previous_period" } });
+    let body = json!({ "metrics": ["visitors"], "period": "today", "compare": "previous_period" });
     let report = report(&app, &site, body).await?;
-    assert_eq!(report["results"][0]["metrics"], json!([2]));
-    assert_eq!(report["comparison"]["results"][0]["metrics"], json!([1]));
+    assert_eq!(report["rows"], json!([{ "visitors": 2 }]));
+    assert_eq!(report["comparison"]["rows"], json!([{ "visitors": 1 }]));
 
     Ok(())
 }
 
-/// The two requests that the Plausible client of an existing app sends.
 #[laravel::test]
-async fn it_answers_existing_api_clients(app: Application) -> laravel::Result<()> {
+async fn it_reads_a_period_with_times(app: Application) -> laravel::Result<()> {
     let site = shop(&app).await?;
     let range = json!(["2026-05-05T09:55:00+00:00", "2026-05-05T10:00:00+00:00"]);
-    let body = json!({ "metrics": ["visitors"], "date_range": range });
+    let body = json!({ "metrics": ["visitors"], "period": range });
     assert_eq!(query(&app, &site, body).await?, json!([[4]]));
 
     let body = json!({
         "metrics": ["events"],
-        "date_range": range,
-        "filters": [["is", "event:goal", ["Signup", "missing"]]],
-        "dimensions": ["event:goal"],
+        "period": range,
+        "filters": [["goal", "is", ["Signup", "missing"]]],
+        "by": ["goal"],
     });
     assert_eq!(query(&app, &site, body).await?, json!([["Signup", 3]]));
 
@@ -196,33 +188,36 @@ async fn it_answers_existing_api_clients(app: Application) -> laravel::Result<()
 #[laravel::test]
 async fn the_api_needs_a_key_and_a_valid_query(app: Application) -> laravel::Result<()> {
     let site = Site::factory().create().await?;
-    let body = json!({ "site_id": site.domain, "metrics": ["visitors"], "date_range": "day" });
-    app.post("/api/v2/query").json(&body).await.assert_unauthorized();
-    app.post("/api/v2/query")
+    let body = json!({ "site": site.domain, "metrics": ["visitors"], "period": "today" });
+    app.post("/api/v1/query").json(&body).await.assert_unauthorized();
+    app.post("/api/v1/query")
         .token("plume_wrong")
         .json(&body)
         .await
         .assert_unauthorized();
 
     let token = api_key::create("test").await?;
-    app.post("/api/v2/query").token(&token).json(&body).await.assert_ok();
+    app.post("/api/v1/query").token(&token).json(&body).await.assert_ok();
     for bad in [
-        json!({ "site_id": site.domain, "metrics": ["nope"], "date_range": "day" }),
-        json!({ "site_id": site.domain, "metrics": [], "date_range": "day" }),
-        json!({ "site_id": site.domain, "metrics": ["visitors"], "date_range": "soon" }),
-        json!({ "site_id": site.domain, "metrics": ["visitors"], "date_range": "day", "filters": [["matches", "event:page", ["a"]]] }),
-        json!({ "site_id": site.domain, "metrics": ["visitors"], "date_range": "day", "dimensions": ["event:props:a\"b"] }),
-        json!({ "site_id": site.domain, "metrics": ["bounce_rate"], "date_range": "day", "dimensions": ["event:goal"] }),
-        json!({ "site_id": site.domain, "date_range": "day" }),
+        json!({ "site": site.domain, "metrics": ["nope"], "period": "today" }),
+        json!({ "site": site.domain, "metrics": [], "period": "today" }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "soon" }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "filters": [["page", "matches", ["a"]]] }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "by": ["prop:a\"b"] }),
+        json!({ "site": site.domain, "metrics": ["bounce_rate"], "period": "today", "by": ["goal"] }),
+        json!({ "site": site.domain, "period": "today" }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "limt": 5 }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "limit": 10_001 }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "sort": ["-pageviews"] }),
     ] {
-        app.post("/api/v2/query")
+        app.post("/api/v1/query")
             .token(&token)
             .json(&bad)
             .await
             .assert_bad_request();
     }
-    let other = json!({ "site_id": "other.test", "metrics": ["visitors"], "date_range": "day" });
-    app.post("/api/v2/query")
+    let other = json!({ "site": "other.test", "metrics": ["visitors"], "period": "today" });
+    app.post("/api/v1/query")
         .token(&token)
         .json(&other)
         .await
@@ -239,10 +234,13 @@ async fn it_counts_the_current_visitors(app: Application) -> laravel::Result<()>
     app.travel(6.minutes());
     Visitor::new(&app, &site, 2).view("/").await;
 
-    let url = format!("/api/v1/stats/realtime/visitors?site_id={}", site.domain);
+    let url = format!("/api/v1/sites/{}/current", site.domain);
     let response = app.get(&url).token(&token).await;
     response.assert_ok();
-    assert_eq!(response.json(), json!(1));
+    assert_eq!(response.json(), json!({ "visitors": 1 }));
+    let sites = app.get("/api/v1/sites").token(&token).await.json();
+    assert_eq!(sites["sites"], json!([{ "domain": site.domain, "timezone": "UTC" }]));
+    app.get("/api/v1/sites").await.assert_unauthorized();
 
     Ok(())
 }

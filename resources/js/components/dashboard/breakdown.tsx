@@ -47,17 +47,17 @@ export function Breakdown({
         `/sites/${site.domain}/${source}`,
         {
             metrics: source === 'query' ? metrics : ['visitors'],
-            date_range: dateRange(view),
-            dimensions: source === 'query' ? [dimension] : [],
+            period: dateRange(view),
+            by: source === 'query' ? [dimension] : [],
             filters: [...view.filters, ...filters],
-            pagination: { limit: 10 },
-            include: { total_rows: true },
+            limit: 10,
+            count: true,
         },
         tick,
     );
     const select = (value: string) => {
         setOpen(false);
-        change({ filters: withFilter([...view.filters, ...filters], ['is', dimension, [value]]) });
+        change({ filters: withFilter([...view.filters, ...filters], [dimension, 'is', [value]]) });
     };
 
     if (error) return <Failure error={error} retry={retry} />;
@@ -145,7 +145,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                         const text = formatMetric(metric, row.metrics[index + 2]);
                         return `${METRICS[metric]} ${text}`;
                     });
-                    const page = ['event:page', 'visit:entry_page', 'visit:exit_page'].includes(dimension);
+                    const page = ['page', 'entry_page', 'exit_page'].includes(dimension);
                     return (
                         <Fragment key={value}>
                             <tr className="group border-b">
@@ -157,7 +157,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                             aria-hidden
                                         />
                                         <span className="mr-2.5 flex w-6 shrink-0 justify-center" aria-hidden>
-                                            {dimension === 'visit:country' && flag(value) ? (
+                                            {dimension === 'country' && flag(value) ? (
                                                 <span className="text-lg leading-none">{flag(value)}</span>
                                             ) : (
                                                 <Mark dimension={dimension} value={name} />
@@ -224,7 +224,7 @@ interface DetailsProps extends Omit<PanelProps, 'change' | 'tick'> {
 function detailMetrics(dimension: string, converts: boolean, fixed?: string[]) {
     if (fixed) return fixed;
     if (converts) return ['visitors', 'group_conversion_rate'];
-    if (dimension === 'event:page') return ['visitors', 'pageviews', 'bounce_rate', 'time_on_page', 'scroll_depth'];
+    if (dimension === 'page') return ['visitors', 'pageviews', 'bounce_rate', 'time_on_page', 'scroll_depth'];
     return ['visitors', 'visits', 'bounce_rate', 'visit_duration'];
 }
 
@@ -233,8 +233,8 @@ function Details({ site, view, dimension, filters, fixed, onClose, onSelect }: D
     const metrics = detailMetrics(dimension, hasGoal(view.filters), fixed);
     const { data, error, retry } = useReport(`/sites/${site.domain}/query`, {
         metrics,
-        date_range: dateRange(view),
-        dimensions: [dimension],
+        period: dateRange(view),
+        by: [dimension],
         filters: [...view.filters, ...filters],
     });
     const text = search.toLowerCase();

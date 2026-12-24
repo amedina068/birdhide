@@ -1,4 +1,4 @@
-//! The request body of the Plausible Stats API v2.
+//! The request body of a report. The API, the MCP server and the dashboard use the same body.
 
 use laravel::time::{Timestamp, civil::Date, tz::TimeZone};
 use serde::Deserialize;
@@ -15,35 +15,35 @@ const MAX_INTERVALS: i64 = 50_000;
 #[serde(deny_unknown_fields)]
 pub struct Body {
     #[serde(default)]
-    pub site_id: Option<String>,
+    pub site: Option<String>,
     metrics: Vec<String>,
-    date_range: Value,
+    period: Value,
     #[serde(default)]
-    dimensions: Vec<String>,
+    by: Vec<String>,
     #[serde(default)]
     filters: Vec<Value>,
     #[serde(default)]
-    order_by: Vec<(String, String)>,
+    sort: Vec<String>,
     #[serde(default)]
-    include: Include,
+    limit: Option<i64>,
     #[serde(default)]
-    pagination: Pagination,
+    offset: i64,
+    /// Add the number of all rows to the answer.
+    #[serde(default)]
+    count: bool,
+    /// Add the label of each interval to the answer, also of the intervals with no visitors.
+    #[serde(default)]
+    labels: bool,
+    /// `previous_period` or `year_over_year`.
+    #[serde(default)]
+    compare: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
+#[derive(Clone, Debug, Default)]
 pub struct Include {
     pub time_labels: bool,
     pub total_rows: bool,
-    /// `previous_period` or `year_over_year`. This field is an extension for the dashboard.
     pub comparison: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Pagination {
-    limit: Option<i64>,
-    offset: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -147,6 +147,7 @@ fn has_duplicates(names: &[String]) -> bool {
 fn count_parts(filter: &Value) -> usize {
     match filter {
         Value::Array(parts) => 1 + parts.iter().map(count_parts).sum::<usize>(),
+        Value::Object(parts) => 1 + parts.values().map(count_parts).sum::<usize>(),
         _ => 1,
     }
 }
@@ -183,7 +184,7 @@ impl Metric {
 impl Dimension {
     fn parse(name: &str) -> Result<Self, String> {
         let error = || format!("The dimension {name} is not supported.");
-        if let Some(key) = name.strip_prefix("event:props:") {
+        if let Some(key) = name.strip_prefix("prop:") {
             // SQLite has no escape for a quote in a JSON path.
             return if key.is_empty() || key.contains('"') {
                 Err(error())
@@ -191,21 +192,20 @@ impl Dimension {
                 Ok(Self::Prop(key.to_owned()))
             };
         }
-        if let Some(name) = name.strip_prefix("visit:") {
-            let column = VISIT_COLUMNS.iter().find(|column| **column == name);
-            return column.map(|column| Self::Visit(column)).ok_or_else(error);
+        if let Some(column) = VISIT_COLUMNS.iter().find(|column| **column == name) {
+            return Ok(Self::Visit(column));
         }
 
         Ok(match name {
-            "event:page" => Self::Page,
-            "event:hostname" => Self::Hostname,
-            "event:name" => Self::Name,
-            "event:goal" => Self::Goal,
-            "time:minute" => Self::Time(Unit::Minute),
-            "time:hour" => Self::Time(Unit::Hour),
-            "time:day" => Self::Time(Unit::Day),
-            "time:week" => Self::Time(Unit::Week),
-            "time:month" => Self::Time(Unit::Month),
+            "page" => Self::Page,
+            "hostname" => Self::Hostname,
+            "event" => Self::Name,
+            "goal" => Self::Goal,
+            "minute" => Self::Time(Unit::Minute),
+            "hour" => Self::Time(Unit::Hour),
+            "day" => Self::Time(Unit::Day),
+            "week" => Self::Time(Unit::Week),
+            "month" => Self::Time(Unit::Month),
             _ => return Err(error()),
         })
     }
@@ -234,44 +234,57 @@ impl Query {
 }
 
 impl Filter {
+    /// Reads `["country", "is", ["MX"]]`, `{"any": [...]}`, `{"all": [...]}` or `{"not": filter}`.
     pub fn parse(value: &Value) -> Result<Self, String> {
-        let error = || format!("The filter {value} is not supported.");
-        let parts = value.as_array().ok_or_else(error)?;
-        let operator = parts.first().and_then(Value::as_str).ok_or_else(error)?;
-        let operand = parts.get(1).ok_or_else(error)?;
-
-        let (contains, negated) = match operator {
-            "and" | "or" => {
-                let filters = operand
-                    .as_array()
-                    .filter(|filters| !filters.is_empty())
-                    .ok_or_else(error)?
-                    .iter()
-                    .map(Self::parse)
-                    .collect::<Result<_, _>>()?;
-                return Ok(if operator == "and" {
-                    Self::And(filters)
-                } else {
-                    Self::Or(filters)
-                });
-            }
-            "not" => return Ok(Self::Not(Box::new(Self::parse(operand)?))),
+        let error = || {
+            format!(
+                "The filter {value} is not valid. Use [dimension, operator, values], for example [\"country\", \"is\", [\"MX\"]]."
+            )
+        };
+        if let Value::Object(group) = value {
+            let Some((key, operand)) = group.iter().next().filter(|_| group.len() == 1) else {
+                return Err(error());
+            };
+            let list = || -> Result<Vec<Self>, String> {
+                let filters = operand.as_array().filter(|filters| !filters.is_empty());
+                filters.ok_or_else(error)?.iter().map(Self::parse).collect()
+            };
+            return match key.as_str() {
+                "any" => Ok(Self::Or(list()?)),
+                "all" => Ok(Self::And(list()?)),
+                "not" => Ok(Self::Not(Box::new(Self::parse(operand)?))),
+                _ => Err(error()),
+            };
+        }
+        let Some([Value::String(dimension), Value::String(operator), operand]) = value.as_array().map(Vec::as_slice)
+        else {
+            return Err(error());
+        };
+        let (contains, negated) = match operator.as_str() {
             "is" => (false, false),
             "is_not" => (false, true),
             "contains" => (true, false),
             "contains_not" => (true, true),
-            _ => return Err(error()),
+            _ => {
+                return Err(format!(
+                    "The operator {operator} is not supported. Use is, is_not, contains or contains_not."
+                ));
+            }
         };
 
-        let dimension = Dimension::parse(operand.as_str().ok_or_else(error)?)?;
+        let dimension = Dimension::parse(dimension)?;
         if matches!(dimension, Dimension::Time(_)) {
+            return Err("A filter cannot use a dimension of time. Change the period.".to_owned());
+        }
+        // One value does not need a list.
+        let operands = match operand {
+            Value::Array(values) => values.as_slice(),
+            value => std::slice::from_ref(value),
+        };
+        if operands.is_empty() {
             return Err(error());
         }
-        let values = parts
-            .get(2)
-            .and_then(Value::as_array)
-            .filter(|values| !values.is_empty())
-            .ok_or_else(error)?
+        let values = operands
             .iter()
             .map(|value| {
                 let text = value.as_str().ok_or_else(error)?;
@@ -309,11 +322,16 @@ impl Filter {
 impl Body {
     /// `true` when the range needs the first day with data.
     pub fn wants_all(&self) -> bool {
-        self.date_range == "all"
+        self.period == "all"
+    }
+
+    /// The names of the dimensions and of the metrics, in the order of a row.
+    pub fn names(&self) -> (Vec<String>, Vec<String>) {
+        (self.by.clone(), self.metrics.clone())
     }
 
     pub fn parse(self, tz: &TimeZone, now: Timestamp, earliest: Option<Date>) -> Result<Query, String> {
-        let range = Range::parse(&self.date_range, tz, now, earliest)?;
+        let range = Range::parse(&self.period, tz, now, earliest)?;
         if self.metrics.is_empty() {
             return Err("The query must have one metric or more.".to_owned());
         }
@@ -323,7 +341,7 @@ impl Body {
             .map(|name| Metric::parse(name))
             .collect::<Result<_, _>>()?;
         let dimensions: Vec<Dimension> = self
-            .dimensions
+            .by
             .iter()
             .map(|name| {
                 if name == "time" {
@@ -333,28 +351,30 @@ impl Body {
                 }
             })
             .collect::<Result<_, _>>()?;
-        if has_duplicates(&self.metrics) || has_duplicates(&self.dimensions) {
+        if has_duplicates(&self.metrics) || has_duplicates(&self.by) {
             return Err("The query has the same metric or dimension two times.".to_owned());
         }
-        let limit = match self.pagination.limit {
+        let limit = match self.limit {
             None => MAX_ROWS,
-            Some(limit @ 1..) => usize::try_from(limit).unwrap_or(MAX_ROWS).min(MAX_ROWS),
-            Some(_) => return Err("The pagination.limit must be 1 or more.".to_owned()),
+            Some(limit) => match usize::try_from(limit) {
+                Ok(limit @ 1..=MAX_ROWS) => limit,
+                _ => return Err(format!("The limit must be from 1 to {MAX_ROWS}.")),
+            },
         };
-        let Ok(offset) = usize::try_from(self.pagination.offset) else {
-            return Err("The pagination.offset must be 0 or more.".to_owned());
+        let Ok(offset) = usize::try_from(self.offset) else {
+            return Err("The offset must be 0 or more.".to_owned());
         };
         if self.filters.iter().map(count_parts).sum::<usize>() > MAX_FILTER_PARTS {
             return Err("The query has too many filters.".to_owned());
         }
-        if self.order_by.len() > self.metrics.len() + self.dimensions.len() {
-            return Err("The query has too many order_by columns.".to_owned());
+        if self.sort.len() > self.metrics.len() + self.by.len() {
+            return Err("The query has too many sort columns.".to_owned());
         }
         for dimension in &dimensions {
             if let Dimension::Time(unit) = dimension
                 && (range.end - range.start) / unit.seconds() > MAX_INTERVALS
             {
-                return Err("The date_range is too long for this interval.".to_owned());
+                return Err("The period is too long for this interval. Use a longer interval.".to_owned());
             }
         }
         let filters: Vec<Filter> = self.filters.iter().map(Filter::parse).collect::<Result<_, _>>()?;
@@ -366,7 +386,7 @@ impl Body {
             return Err("A query by event cannot have the metrics of a visit.".to_owned());
         }
 
-        let order_by = if self.order_by.is_empty() {
+        let order_by = if self.sort.is_empty() {
             match dimensions
                 .iter()
                 .position(|dimension| matches!(dimension, Dimension::Time(_)))
@@ -375,22 +395,19 @@ impl Body {
                 None => vec![(Column::Metric(0), true)],
             }
         } else {
-            self.order_by
+            self.sort
                 .iter()
-                .map(|(name, direction)| {
-                    let metric = self
-                        .metrics
-                        .iter()
-                        .position(|metric| metric == name)
-                        .map(Column::Metric);
-                    let dimension = self.dimensions.iter().position(|dimension| dimension == name);
-                    let column = metric.or(dimension.map(Column::Dimension));
-                    let column = column.ok_or_else(|| format!("The query cannot order by {name}."))?;
-                    match direction.as_str() {
-                        "asc" => Ok((column, false)),
-                        "desc" => Ok((column, true)),
-                        _ => Err(format!("The order direction {direction} is not valid.")),
-                    }
+                .map(|item| {
+                    let (name, descending) = match item.strip_prefix('-') {
+                        Some(name) => (name, true),
+                        None => (item.as_str(), false),
+                    };
+                    let metric = self.metrics.iter().position(|metric| metric == name);
+                    let dimension = self.by.iter().position(|dimension| dimension == name);
+                    let column = metric.map(Column::Metric).or(dimension.map(Column::Dimension));
+                    let column = column
+                        .ok_or_else(|| format!("Add {name} to the metrics or to the dimensions to sort by it."))?;
+                    Ok((column, descending))
                 })
                 .collect::<Result<_, String>>()?
         };
@@ -403,7 +420,11 @@ impl Body {
             order_by,
             limit,
             offset,
-            include: self.include,
+            include: Include {
+                time_labels: self.labels,
+                total_rows: self.count,
+                comparison: self.compare,
+            },
         })
     }
 }

@@ -5,7 +5,7 @@
 
 [![CI](https://github.com/amedina068/plume-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/amedina068/plume-analytics/actions/workflows/ci.yml)
 
-Plume Analytics is a small, privacy-focused web analytics server. It replaces Plausible with one program and one SQLite file.
+Plume Analytics is a small, privacy-focused web analytics server. It is one program with one SQLite file.
 
 ```sh
 docker run -d --name plume -p 127.0.0.1:8080:8080 -v plume:/data ghcr.io/amedina068/plume-analytics
@@ -22,7 +22,7 @@ Open the setup URL and create your account. You need no `.env` file, no keys and
 
 The screenshot shows the random data of `plume demo`.
 
-- It accepts the Plausible script tags, the events API and the Stats API v2.
+- It has a script of 2 KB, an HTTP API and an MCP server for AI agents.
 - It imports the history of Plausible and of Google Analytics 4.
 - It uses no cookies and does not store IP addresses.
 - The server uses approximately 17 MB of memory when it is idle. See [the server size](docs/benchmarks.md) for your traffic.
@@ -33,33 +33,59 @@ The screenshot shows the random data of `plume demo`.
 <script defer src="https://stats.example.com/js/plume.js"></script>
 ```
 
-This tag is the full installation. The script has a size of 2.4 KB with gzip. It counts page views, single-page navigation, outbound links, file downloads, scroll depth and time on page.
+This tag is the full installation. The script has a size of 2.2 KB with gzip. It counts page views, single-page navigation, outbound links, file downloads, scroll depth and time on page.
 
-The script reads the domain from the address of the page. If the pages are on another domain, add `data-domain="example.com"` to the tag.
+The script reads the site from the address of the page. If the site has a different domain in Plume, add `data-site="example.com"` to the tag.
 
 For Laravel, Next.js, Nuxt, WordPress and Shopify, read [docs/frameworks.md](docs/frameworks.md).
 
-To send a custom event, use the same function as in Plausible:
+### Custom events
+
+To send an event from your code, call `plume` with a name and optional properties:
 
 ```js
-plausible('Signup', { props: { plan: 'pro' } });
+plume('Signup', { props: { plan: 'pro' } });
 ```
+
+To track a click or a form with no code, add attributes to the element:
+
+```html
+<button data-plume-event="Signup" data-plume-prop-plan="pro">Create account</button>
+```
+
+If your site builder accepts only classes, use `class="plume-event=Signup plume-prop-plan=pro"`. In a class, write `+` for a space.
 
 If your code can send an event before the script loads, put this line before the script tag. It keeps the events until the script is ready:
 
 ```html
-<script>window.plausible = window.plausible || function () { (plausible.q = plausible.q || []).push(arguments) }</script>
+<script>window.plume = window.plume || function () { (plume.q = plume.q || []).push(arguments) }</script>
 ```
 
-To track a click with no code, add a class to the element: `class="plausible-event-name=Signup"`.
+### Options of the script
+
+Add these attributes to the script tag:
+
+| Attribute | Use |
+|---|---|
+| `data-site="example.com"` | The domain of the site in Plume. For more than one site, divide the domains by commas. |
+| `data-local` | Send events also from `localhost` |
+| `data-hash` | Count each change of the part after `#` as a page |
+| `data-forms` | Send the event `Form submission` for each form |
+| `data-manual` | Send no automatic page views. Your code calls `plume('pageview')`, with an optional `url`. |
+| `data-include="/blog/*"`, `data-exclude="/admin/**"` | Count only these pages, or ignore these pages. Divide the paths by commas. |
+| `data-prop-author="Ana"` | Add the property `author` to each event of the page |
+| `data-file-types="svg,epub"` | Count more file types as downloads |
+| `data-api="https://example.com/events"` | Send the events to another address, for example a proxy |
 
 ### Test on your computer
 
-The script ignores `localhost` and automated browsers, so your own tests do not change the reports. To send events from `localhost`, change the file name to `script.local.js`:
+The script ignores `localhost` and automated browsers, so your own tests do not change the reports. To send events from `localhost`, add `data-local`:
 
 ```html
-<script defer data-domain="example.com" src="http://localhost:8080/js/script.local.js"></script>
+<script defer data-local data-site="example.com" src="http://localhost:8080/js/plume.js"></script>
 ```
+
+To ignore your own visits on a site, run `localStorage.plume_ignore = 'true'` in the console of your browser.
 
 If an event does not show, open the network tab of the browser. The header `x-plume-drop-reason` of the answer tells you why.
 
@@ -91,7 +117,7 @@ If you use `docker run` or Compose, keep the old volume, for example `-v birdhid
 
 The database file of an old volume keeps the name `birdhide.sqlite`. If you restore a backup in this volume, use this name.
 
-The script tag with `birdhide.js` and the command `birdhide` continue to work.
+The script `birdhide.js` does not exist. Change the script tag to `plume.js`. The command `birdhide` continues to work.
 
 ### Variables
 
@@ -132,9 +158,7 @@ Run a command in the container, for example `docker exec plume plume site:add ex
 3. In Plume, open the settings of the site. Then import the ZIP file.
 4. Change the script tag to the tag of Plume.
 
-You can also keep the old tag and change only its host. Plume serves `plausible.js`, `script.*.js` and `pa-<id>.js`. For a `pa-<id>.js` tag, use the same ID when you add the site: `site:add example.com --script-id=<id>`. The tag of Plume also works for this site.
-
-If a server sends events or reads reports, change the host of `/api/event` and `/api/v2/query`. For the reports, create an API key on the account page.
+Plume has its own script and API. If your code calls `plausible(...)`, change it to `plume(...)`. If a server sends events or reads reports, change its requests. See [docs/api.md](docs/api.md).
 
 The browser sends the file in small parts, and the server imports it in the background. The settings page shows the progress. If the server restarts during the import, the import continues.
 
@@ -210,7 +234,7 @@ CAUTION: This command replaces the current database. If you need the current dat
 
 ## API
 
-Plume has the events API and the Stats API v2 of Plausible. Read [docs/api.md](docs/api.md).
+Plume has an HTTP API to send events and to read reports. Read [docs/api.md](docs/api.md).
 
 ## AI agents
 
@@ -254,7 +278,7 @@ If the server is behind Cloudflare, Plume reads the country from the `CF-IPCount
 
 ## Limits
 
-Plume does not have these functions of Plausible:
+Plume does not have these functions:
 
 - Revenue goals
 - SMTP. The email reports need a Resend account.

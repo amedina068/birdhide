@@ -107,9 +107,9 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                         className="min-[84rem]:col-span-2"
                         title="Pages"
                         tabs={[
-                            ['event:page', 'Top'],
-                            ['visit:entry_page', 'Entry'],
-                            ['visit:exit_page', 'Exit'],
+                            ['page', 'Top'],
+                            ['entry_page', 'Entry'],
+                            ['exit_page', 'Exit'],
                         ]}
                         {...panel}
                     />
@@ -117,9 +117,9 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                         className="min-[84rem]:col-span-2"
                         title="Locations"
                         tabs={[
-                            ['visit:country', 'Countries'],
-                            ['visit:region', 'Regions'],
-                            ['visit:city', 'Cities'],
+                            ['country', 'Countries'],
+                            ['region', 'Regions'],
+                            ['city', 'Cities'],
                         ]}
                         {...panel}
                     />

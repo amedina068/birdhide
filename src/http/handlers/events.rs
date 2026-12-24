@@ -4,7 +4,7 @@ use crate::ingest::{self, Outcome, payload::Payload};
 
 const MAX_BODY: usize = 128 * 1024;
 
-/// Always answers `202` to a valid event, as Plausible does. The headers tell a developer that no site kept it, and why.
+/// Always answers `202` to a valid event. The header tells a developer that no site kept it, and why.
 pub async fn store(request: Request) -> laravel::Result<Response> {
     let body = request.content().map_or(&[][..], |body| body);
     if body.len() > MAX_BODY {
@@ -28,9 +28,6 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
 
     Ok(match ingest::record(&request, &payload).await? {
         Outcome::Stored => response.into_response(),
-        Outcome::Dropped(reason) => response
-            .with_header("x-plausible-dropped", "1")
-            .with_header("x-plume-drop-reason", reason)
-            .into_response(),
+        Outcome::Dropped(reason) => response.with_header("x-plume-drop-reason", reason).into_response(),
     })
 }

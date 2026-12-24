@@ -138,9 +138,6 @@ async fn add_site(
     /// The time zone of the reports, for example America/Mexico_City.
     #[arg(long, default_value = "UTC")]
     timezone: String,
-    /// The ID from an existing `pa-<id>.js` URL of Plausible.
-    #[arg(long)]
-    script_id: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<()> {
     let domain = normalize_domain(&domain);
@@ -155,11 +152,9 @@ async fn add_site(
     if Site::by_domain(&domain).await?.is_some() {
         return Err(laravel::Error::msg(format!("The site {domain} already exists.")));
     }
-    let script_id = script_id.unwrap_or_else(new_script_id);
-    let script_id = script_id.trim_start_matches("pa-").trim_end_matches(".js").to_owned();
     create!(Site {
         domain: domain.as_str(),
-        script_id,
+        script_id: new_script_id(),
         timezone,
         public: false,
         weekly_to: "",
@@ -180,11 +175,11 @@ async fn add_site(
     Ok(())
 }
 
-/// Print the domain, the time zone and the script ID of each site.
+/// Print the domain and the time zone of each site.
 #[command("site:list")]
 async fn list_sites(console: &mut Console) -> laravel::Result<()> {
     for site in Site::query().order_by(Site::domain.asc()).get().await? {
-        console.line(format!("{}\t{}\t{}", site.domain, site.timezone, site.script_id));
+        console.line(format!("{}\t{}", site.domain, site.timezone));
     }
 
     Ok(())

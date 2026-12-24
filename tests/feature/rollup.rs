@@ -87,23 +87,23 @@ fn queries() -> Vec<Value> {
     let shapes = [
         json!({ "metrics": visits }),
         json!({ "metrics": ["visitors", "events", "scroll_depth", "time_on_page"] }),
-        json!({ "metrics": visits, "dimensions": ["time:day"] }),
-        json!({ "metrics": visits, "dimensions": ["time:week"] }),
-        json!({ "metrics": visits, "dimensions": ["time:month"] }),
-        json!({ "metrics": ["visitors", "percentage", "bounce_rate"], "dimensions": ["visit:source"] }),
-        json!({ "metrics": ["visitors"], "dimensions": ["visit:source"], "pagination": { "limit": 2, "offset": 1 },
-            "include": { "total_rows": true } }),
-        json!({ "metrics": ["visitors", "visits"], "dimensions": ["visit:country", "time:month"] }),
-        json!({ "metrics": visits, "dimensions": ["time:month"], "filters": [["is", "visit:source", ["source 1"]]] }),
-        json!({ "metrics": ["visitors"], "filters": [["is", "visit:source", ["source 1", "source 2"]]] }),
+        json!({ "metrics": visits, "by": ["day"] }),
+        json!({ "metrics": visits, "by": ["week"] }),
+        json!({ "metrics": visits, "by": ["month"] }),
+        json!({ "metrics": ["visitors", "percentage", "bounce_rate"], "by": ["source"] }),
+        json!({ "metrics": ["visitors"], "by": ["source"], "limit": 2, "offset": 1,
+            "count": true }),
+        json!({ "metrics": ["visitors", "visits"], "by": ["country", "month"] }),
+        json!({ "metrics": visits, "by": ["month"], "filters": [["source", "is", ["source 1"]]] }),
+        json!({ "metrics": ["visitors"], "filters": [["source", "is", ["source 1", "source 2"]]] }),
         json!({ "metrics": ["visitors", "visits", "pageviews", "bounce_rate", "scroll_depth", "time_on_page"],
-            "dimensions": ["event:page"] }),
-        json!({ "metrics": ["visitors", "events"], "dimensions": ["event:page"] }),
-        json!({ "metrics": ["visitors"], "dimensions": ["event:page"],
-            "filters": [["contains", "event:page", ["1", "3"]]] }),
-        json!({ "metrics": ["visitors", "events", "conversion_rate"], "dimensions": ["event:goal"] }),
-        json!({ "metrics": ["visitors", "events"], "dimensions": ["event:name"] }),
-        json!({ "metrics": ["visitors"], "dimensions": ["time:month", "event:goal"] }),
+            "by": ["page"] }),
+        json!({ "metrics": ["visitors", "events"], "by": ["page"] }),
+        json!({ "metrics": ["visitors"], "by": ["page"],
+            "filters": [["page", "contains", ["1", "3"]]] }),
+        json!({ "metrics": ["visitors", "events", "conversion_rate"], "by": ["goal"] }),
+        json!({ "metrics": ["visitors", "events"], "by": ["event"] }),
+        json!({ "metrics": ["visitors"], "by": ["month", "goal"] }),
     ];
 
     ranges
@@ -111,7 +111,7 @@ fn queries() -> Vec<Value> {
         .flat_map(|range| {
             shapes.iter().map(move |shape| {
                 let mut query = shape.clone();
-                query["date_range"] = range.clone();
+                query["period"] = range.clone();
                 query
             })
         })
@@ -140,8 +140,8 @@ async fn the_sums_give_the_same_reports_as_the_visits(app: Application) -> larav
         assert!(rollup::run(&site, None).await?);
         for (query, expected) in queries().into_iter().zip(expected) {
             let found = report(&app, &site, query.clone()).await?;
-            assert_eq!(found["results"], expected["results"], "{timezone} {query}");
-            assert_eq!(found["meta"], expected["meta"], "{timezone} {query}");
+            assert_eq!(found["rows"], expected["rows"], "{timezone} {query}");
+            assert_eq!(found["count"], expected["count"], "{timezone} {query}");
         }
     }
 
@@ -169,8 +169,8 @@ async fn import_day(site: &Site, day: &str) -> laravel::Result<()> {
 }
 
 async fn visitors(app: &Application, site: &Site) -> laravel::Result<Value> {
-    let body = json!({ "metrics": ["visitors"], "date_range": "12mo" });
-    Ok(report(app, site, body).await?["results"][0]["metrics"][0].clone())
+    let body = json!({ "metrics": ["visitors"], "period": "12mo" });
+    Ok(report(app, site, body).await?["rows"][0]["visitors"].clone())
 }
 
 #[laravel::test]
@@ -218,9 +218,9 @@ async fn a_new_import_replaces_the_old_months(app: Application) -> laravel::Resu
     rollup::forget_months(&site).await?;
     rollup::run(&site, None).await?;
 
-    let body = json!({ "metrics": ["visitors"], "dimensions": ["visit:source"], "date_range": "12mo" });
-    let results = &report(&app, &site, body).await?["results"];
-    assert_eq!(*results, json!([{ "dimensions": ["new"], "metrics": [5] }]));
+    let body = json!({ "metrics": ["visitors"], "by": ["source"], "period": "12mo" });
+    let results = &report(&app, &site, body).await?["rows"];
+    assert_eq!(*results, json!([{ "source": "new", "visitors": 5 }]));
 
     Ok(())
 }
@@ -230,12 +230,12 @@ async fn two_calculations_at_the_same_time_give_the_same_sums(app: Application) 
     app.travel_to("2026-02-20T09:00:00Z".parse::<Timestamp>()?);
     let site = Site::factory().create().await?;
     fill(&site).await?;
-    let body = json!({ "metrics": ["visitors", "visits", "pageviews"], "date_range": "all" });
+    let body = json!({ "metrics": ["visitors", "visits", "pageviews"], "period": "all" });
     let expected = report(&app, &site, body.clone()).await?;
 
     let (one, two) = task::join!(rollup::run(&site, None), rollup::run(&site, None));
     assert!(one? && two?);
-    assert_eq!(report(&app, &site, body).await?["results"], expected["results"]);
+    assert_eq!(report(&app, &site, body).await?["rows"], expected["rows"]);
 
     Ok(())
 }

@@ -107,8 +107,8 @@ async fn build(site: &Site, title: &str, first: Date, last: Date) -> laravel::Re
         site,
         json!({
             "metrics": ["visitors", "pageviews", "bounce_rate"],
-            "date_range": range,
-            "include": { "comparison": "previous_period" },
+            "period": range,
+            "compare": "previous_period",
         }),
     )
     .await?;
@@ -130,14 +130,14 @@ async fn build(site: &Site, title: &str, first: Date, last: Date) -> laravel::Re
         .collect();
 
     let mut lists = Vec::new();
-    for (name, dimension) in [("Top sources", "visit:source"), ("Top pages", "event:page")] {
+    for (name, dimension) in [("Top sources", "source"), ("Top pages", "page")] {
         let report = run(
             site,
             json!({
                 "metrics": ["visitors"],
-                "date_range": range,
-                "dimensions": [dimension],
-                "pagination": { "limit": 5 },
+                "period": range,
+                "by": [dimension],
+                "limit": 5,
             }),
         )
         .await?;

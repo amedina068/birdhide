@@ -37,18 +37,22 @@ pub struct Range {
 }
 
 impl Range {
-    /// Accepts each `date_range` value of the Plausible API, and the extra periods of the dashboard.
+    /// Accepts a named period, a number of days or months, one day, or a list with the first and the last day.
     /// `earliest` is the first day with data. The period `all` starts there.
     pub fn parse(value: &Value, tz: &TimeZone, now: Timestamp, earliest: Option<Date>) -> Result<Self, String> {
         let today = now.to_zoned_datetime(tz.clone()).date();
-        let invalid = || format!("The date_range {value} is not valid.");
+        let invalid = || {
+            format!(
+                "The period {value} is not valid. Use for example \"today\", \"28d\", \"12mo\" or [\"2026-01-01\", \"2026-01-31\"]."
+            )
+        };
         let back = |days: i64| today.checked_sub(days.days()).map_err(|_| invalid());
 
         let (first, last) = match value {
             Value::String(period) => match period.as_str() {
                 "realtime" => return Self::trailing(now, 30 * 60, tz),
                 "24h" => return Self::trailing(now, 86_400, tz),
-                "day" => (today, today),
+                "today" => (today, today),
                 "yesterday" => (back(1)?, back(1)?),
                 "month" => (today.first_of_month(), today),
                 "last_month" => {
@@ -104,7 +108,7 @@ impl Range {
 
     fn trailing(now: Timestamp, seconds: i64, tz: &TimeZone) -> Result<Self, String> {
         let end = now.as_second() + 1;
-        Self::between(end - seconds, end, tz).ok_or_else(|| "The date_range is not valid.".to_owned())
+        Self::between(end - seconds, end, tz).ok_or_else(|| "The period is not valid.".to_owned())
     }
 
     fn between(start: i64, end: i64, tz: &TimeZone) -> Option<Self> {
@@ -295,7 +299,7 @@ mod tests {
     fn relative_ranges_use_full_periods() {
         let cases = [
             ("7d", "2026-03-08", "2026-03-14"),
-            ("day", "2026-03-15", "2026-03-15"),
+            ("today", "2026-03-15", "2026-03-15"),
             ("month", "2026-03-01", "2026-03-15"),
             ("last_month", "2026-02-01", "2026-02-28"),
             ("12mo", "2025-03-01", "2026-02-28"),
@@ -333,7 +337,7 @@ mod tests {
                 .until_same_time(&current, now);
             (before.end - before.start) / 3_600
         };
-        assert_eq!(hours("day"), 10);
+        assert_eq!(hours("today"), 10);
         assert_eq!(hours("yesterday"), 24);
         assert_eq!(hours("month"), 15 * 24);
     }

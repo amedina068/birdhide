@@ -35,19 +35,16 @@ async fn an_agent_reads_the_reports(app: Application) -> laravel::Result<()> {
 
     let (sites, _) = call("list-sites", json!({})).await;
     assert_eq!(sites["sites"][0]["domain"], json!(site.domain));
-    let (now, _) = call("current-visitors", json!({ "site_id": site.domain })).await;
+    let (now, _) = call("current-visitors", json!({ "site": site.domain })).await;
     assert_eq!(now, json!({ "visitors": 1 }));
     let query = json!({
-        "site_id": site.domain, "metrics": ["visitors"], "date_range": "day", "dimensions": ["event:page"],
+        "site": site.domain, "metrics": ["visitors"], "period": "today", "by": ["page"],
     });
     let (report, failed) = call("query-stats", query).await;
     assert!(!failed);
-    assert_eq!(
-        report["results"],
-        json!([{ "dimensions": ["/pricing"], "metrics": [1] }])
-    );
+    assert_eq!(report["rows"], json!([{ "page": "/pricing", "visitors": 1 }]));
 
-    let (_, failed) = call("query-stats", json!({ "site_id": "missing.test" })).await;
+    let (_, failed) = call("query-stats", json!({ "site": "missing.test" })).await;
     assert!(failed);
     let unknown = send("tools/call", json!({ "name": "drop-tables" })).await;
     assert_eq!(unknown["error"]["code"], -32602);

@@ -7,7 +7,7 @@ use app::models::{Site, User};
 async fn a_guest_sees_only_public_sites(app: Application) -> laravel::Result<()> {
     let private = Site::factory().create().await?;
     let public = Site::factory().public().create().await?;
-    let body = json!({ "metrics": ["visitors"], "date_range": "day" });
+    let body = json!({ "metrics": ["visitors"], "period": "today" });
 
     app.get("/").await.assert_redirect();
     app.get(format!("/sites/{}", private.domain)).await.assert_redirect();

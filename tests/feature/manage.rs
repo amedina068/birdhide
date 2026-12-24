@@ -24,7 +24,7 @@ async fn a_user_adds_and_changes_a_site(app: Application) -> laravel::Result<()>
     add("nodots", "UTC").await.assert_invalid(&["domain"]);
     add("other.com", "Mars/Olympus").await.assert_invalid(&["timezone"]);
 
-    let settings = json!({ "timezone": "UTC", "script_id": "oPtzKGtWppINubPQ_HkqJ", "public": true });
+    let settings = json!({ "timezone": "UTC", "public": true });
     app.put("/sites/example.com/settings")
         .acting_as(&user)
         .json(&settings)
@@ -42,10 +42,6 @@ async fn a_user_adds_and_changes_a_site(app: Application) -> laravel::Result<()>
         .json(&from_browser)
         .await
         .assert_session_missing("errors");
-    app.get("/js/pa-oPtzKGtWppINubPQ_HkqJ.js")
-        .await
-        .assert_ok()
-        .assert_see("example.com");
 
     Ok(())
 }
@@ -100,7 +96,7 @@ async fn a_funnel_counts_the_steps_in_order(app: Application) -> laravel::Result
     ben.view("/shop/b").await;
 
     let funnel = Funnel::query().first().await?.expect("the funnel exists");
-    let body = json!({ "metrics": ["visitors"], "date_range": "day" });
+    let body = json!({ "metrics": ["visitors"], "period": "today" });
     let response = app
         .post(format!("{url}/{}", funnel.id))
         .acting_as(&user)
@@ -157,7 +153,7 @@ async fn the_dashboard_lists_property_names(app: Application) -> laravel::Result
         .event("Buy", "/", json!({ "plan": "pro", "seats": 2 }))
         .await;
 
-    let body = json!({ "metrics": ["visitors"], "date_range": "day", "filters": [["is", "event:goal", ["Buy"]]] });
+    let body = json!({ "metrics": ["visitors"], "period": "today", "filters": [["goal", "is", ["Buy"]]] });
     let response = app.post(format!("/sites/{}/properties", site.domain)).json(&body).await;
     response.assert_ok();
     assert_eq!(response.json(), json!(["plan", "seats"]));
@@ -193,15 +189,6 @@ async fn the_server_compresses_its_answers(app: Application) -> laravel::Result<
         .await
         .assert_ok()
         .assert_header("content-encoding", "gzip");
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_script_name_of_the_first_version_continues_to_work(app: Application) -> laravel::Result<()> {
-    let old = app.get("/js/birdhide.js").await.assert_ok().text();
-    let new = app.get("/js/plume.js").await.assert_ok().text();
-    assert_eq!(old, new);
 
     Ok(())
 }

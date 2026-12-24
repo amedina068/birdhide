@@ -26,7 +26,7 @@ import { Failure } from './failure';
 function headlineMetrics(view: View) {
     if (hasGoal(view.filters)) return ['visitors', 'events', 'conversion_rate'];
     if (view.period === 'realtime') return ['visitors', 'visits', 'pageviews'];
-    if (view.filters.some(([, dimension]) => dimension === 'event:page')) {
+    if (view.filters.some(([dimension]) => dimension === 'page')) {
         return ['visitors', 'visits', 'pageviews', 'bounce_rate', 'time_on_page', 'scroll_depth'];
     }
     return ['visitors', 'visits', 'pageviews', 'views_per_visit', 'bounce_rate', 'visit_duration'];
@@ -47,11 +47,11 @@ export function Overview({ site, view, change, tick, className }: Props) {
     const unit = units.includes(view.interval) ? view.interval : units[0];
     const comparison = view.comparison === 'none' || view.period === 'all' ? undefined : view.comparison;
 
-    const base = { date_range: dateRange(view), filters: view.filters };
-    const totals = useReport(`/sites/${site.domain}/query`, { ...base, metrics, include: { comparison } }, tick);
+    const base = { period: dateRange(view), filters: view.filters };
+    const totals = useReport(`/sites/${site.domain}/query`, { ...base, metrics, compare: comparison }, tick);
     const chart = useReport(
         `/sites/${site.domain}/query`,
-        { ...base, metrics: [metric], dimensions: [`time:${unit}`], include: { comparison, time_labels: true } },
+        { ...base, metrics: [metric], by: [`${unit}`], compare: comparison, labels: true },
         tick,
     );
     const values = totals.data?.results[0]?.metrics;

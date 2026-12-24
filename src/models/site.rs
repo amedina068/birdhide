@@ -11,7 +11,7 @@ use crate::stats::sql::delete_in_steps;
 pub struct Site {
     pub id: i64,
     pub domain: String,
-    /// The public id in the `/js/pa-<script_id>.js` URL.
+    /// Nothing reads this column. SQLite cannot remove a column with a UNIQUE rule.
     pub script_id: String,
     pub timezone: String,
     pub public: bool,

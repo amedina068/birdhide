@@ -25,7 +25,7 @@ async fn the_dashboard_shows_the_terms_of_search_console(app: Application) -> la
             json!({ "siteEntry": [{ "siteUrl": property, "permissionLevel": "siteOwner" }] }),
         );
     let url = format!("/sites/{}/searches", site.domain);
-    let query = |filters: Value| json!({ "metrics": ["visitors"], "date_range": "28d", "filters": filters });
+    let query = |filters: Value| json!({ "metrics": ["visitors"], "period": "28d", "filters": filters });
 
     app.post(&url).json(query(json!([]))).await.assert_unauthorized();
     app.post(&url)
@@ -55,12 +55,12 @@ async fn the_dashboard_shows_the_terms_of_search_console(app: Application) -> la
         json!({ "dimensions": ["no filter"], "metrics": [3, 40, 4.3] })
     );
     assert_eq!(
-        first(json!([["is", "event:page", ["/a.b"]]])).await["dimensions"][0],
+        first(json!([["page", "is", ["/a.b"]]])).await["dimensions"][0],
         r"^https?://[^/]+(/a\.b)([?#].*)?$"
     );
     app.post(&url)
         .acting_as(&admin)
-        .json(query(json!([["is", "visit:country", ["MX"]]])))
+        .json(query(json!([["country", "is", ["MX"]]])))
         .await
         .assert_bad_request();
 
