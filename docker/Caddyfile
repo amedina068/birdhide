@@ -1,0 +1,12 @@
+{
+	admin off
+	# An error log has the address and the user agent of the visitor.
+	log default {
+		exclude http.log.error
+	}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

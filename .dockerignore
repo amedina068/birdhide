@@ -1,0 +1,12 @@
+.agents
+.env
+.git
+.github
+node_modules
+public/build
+storage
+target
+docs
+scripts
+tests
+*.md

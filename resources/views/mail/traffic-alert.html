@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ domain }}</h1>
+    <p><strong>{{ title }}.</strong> {{ text }}</p>
+    {{ mail.button("Open the dashboard", url) }}
+{% endblock %}
+
+{% block footer %}
+    {% call mail.footer() %}
+        A user of {{ app_name }} added your address in the settings of {{ domain }}.
+    {% endcall %}
+{% endblock %}

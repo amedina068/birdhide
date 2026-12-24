@@ -1,0 +1,77 @@
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::{LimitUploads, Throttle, Timeout};
+use laravel::prelude::*;
+use laravel::time::ToSpan;
+
+use crate::http::handlers::{
+    api_keys, funnels, goals, invitations, passwords, people, reports, search_console, segments, sessions, setup,
+    site_settings, sites, transfers,
+};
+use crate::http::middleware::{admin_only, can_edit_site};
+
+pub fn routes(route: &mut Router) {
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/login", sessions::create);
+        route.post("/login", sessions::store);
+        route.get("/setup", setup::create);
+        route.post("/setup", setup::store);
+    });
+
+    // These handlers also serve the guests of a public site, so they do their own check.
+    route.get("/sites/{site}", sites::show);
+    route.get("/sites/{site}/current", reports::current);
+    route.post("/sites/{site}/query", reports::show);
+    route.post("/sites/{site}/properties", reports::properties);
+    route.post("/sites/{site}/funnels/{id}", reports::funnel);
+
+    // A link works with or without a session. The token is the permission.
+    route.get("/invitations/{token}", invitations::show);
+    route
+        .post("/invitations/{token}", invitations::accept)
+        .middleware(Throttle::per_minute(10));
+
+    route.middleware(Authenticate).group(|route| {
+        route.get("/", sites::index);
+        route.get("/sites", sites::names);
+        route.post("/sites/{site}/searches", reports::searches);
+        route.get("/account", api_keys::index);
+        route.put("/account/password", passwords::update);
+        route.post("/logout", sessions::destroy);
+
+        route.middleware(can_edit_site).group(|route| {
+            route.get("/sites/{site}/settings", site_settings::edit);
+            route.put("/sites/{site}/settings", site_settings::update);
+            route.post("/sites/{site}/goals", goals::store);
+            route.delete("/sites/{site}/goals/{id}", goals::destroy);
+            route.post("/sites/{site}/funnels", funnels::store);
+            route.delete("/sites/{site}/funnels/{id}", funnels::destroy);
+            route.post("/sites/{site}/segments", segments::store);
+            route.delete("/sites/{site}/segments/{id}", segments::destroy);
+
+            route.get("/sites/{site}/export", transfers::show);
+            route
+                .post("/sites/{site}/import", transfers::store)
+                .middleware(LimitUploads::megabytes(500))
+                .middleware(Timeout::after(5.minutes()));
+            route
+                .post("/sites/{site}/import/google", transfers::google)
+                .middleware(Timeout::after(10.minutes()));
+        });
+
+        route.middleware(admin_only).group(|route| {
+            route.post("/sites", sites::store);
+            route.delete("/sites/{site}", sites::destroy);
+            route.get("/people", people::index);
+            route.post("/people", people::store);
+            route.put("/people/{id}", people::update);
+            route.delete("/people/{id}", people::destroy);
+            route.delete("/people/invitations/{id}", invitations::destroy);
+            route.post("/account/keys", api_keys::store);
+            route.delete("/account/keys", api_keys::destroy);
+            route.post("/account/search-console", search_console::store);
+            route.delete("/account/search-console", search_console::destroy);
+        });
+    });
+
+    route.fallback(async || laravel::abort(404));
+}

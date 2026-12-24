@@ -1,0 +1,307 @@
+import { Link } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { dateRange, dimensionLabel, type View } from '@/lib/dashboard';
+import { formatMetric } from '@/lib/format';
+import { type Filter, useReport } from '@/lib/stats';
+import { cn } from '@/lib/utils';
+import { Breakdown, type PanelProps } from './breakdown';
+import { Failure } from './failure';
+
+const UTM = ['visit:utm_campaign', 'visit:utm_source', 'visit:utm_medium', 'visit:utm_content', 'visit:utm_term'];
+
+interface PanelFrameProps {
+    title: string;
+    tabs: [key: string, label: string][];
+    active: string;
+    onChange: (key: string) => void;
+    className?: string;
+    children: ReactNode;
+}
+
+function PanelFrame({
+    title,
+    tabs,
+    active,
+    onChange,
+    className = 'min-h-72 sm:min-h-[430px]',
+    children,
+}: PanelFrameProps) {
+    return (
+        <Card className={cn('gap-4 p-4', className)}>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <h2 className="text-sm font-semibold">{title}</h2>
+                <div
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 pointer-coarse:gap-x-4"
+                    role="group"
+                    aria-label={`List of ${title}`}
+                >
+                    {tabs.map(([key, label]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            aria-pressed={key === active}
+                            onClick={() => onChange(key)}
+                            className={cn(
+                                'text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm py-1 text-xs font-medium outline-hidden focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:text-sm',
+                                key === active && 'text-primary underline decoration-2 underline-offset-4',
+                            )}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            {children}
+        </Card>
+    );
+}
+
+interface DimensionPanelProps extends PanelProps {
+    title: string;
+    tabs: [string, string][];
+}
+
+/** One card with one list for each tab. */
+export function DimensionPanel({ title, tabs, ...props }: DimensionPanelProps) {
+    const [active, setActive] = useState(tabs[0][0]);
+
+    return (
+        <PanelFrame title={title} tabs={tabs} active={active} onChange={setActive}>
+            <Breakdown key={active} {...props} dimension={active} />
+        </PanelFrame>
+    );
+}
+
+/** Search Console allows few requests, so the list of terms does not load again each minute. */
+export function SourcesPanel({ hasSearches, ...props }: PanelProps & { hasSearches: boolean }) {
+    const [active, setActive] = useState('visit:source');
+    const [utm, setUtm] = useState(UTM[0]);
+    const dimension = active === 'utm' ? utm : active;
+
+    return (
+        <PanelFrame
+            title="Sources"
+            tabs={[
+                ['visit:channel', 'Channels'],
+                ['visit:source', 'Sources'],
+                ['visit:referrer', 'Referrers'],
+                ['utm', 'Campaigns'],
+                ...(hasSearches ? [['search', 'Search terms'] as [string, string]] : []),
+            ]}
+            active={active}
+            onChange={setActive}
+        >
+            {active === 'utm' && <Choice label="UTM tag" options={UTM} value={utm} onChange={setUtm} />}
+            {active === 'search' ? (
+                <Breakdown
+                    {...props}
+                    tick={0}
+                    dimension="search"
+                    source="searches"
+                    metrics={['clicks', 'impressions', 'position']}
+                />
+            ) : (
+                <Breakdown key={dimension} {...props} dimension={dimension} />
+            )}
+        </PanelFrame>
+    );
+}
+
+/** After a filter by one browser or system, the list shows its versions. */
+export function DevicesPanel(props: PanelProps) {
+    const [active, setActive] = useState('visit:browser');
+    const filtered = props.view.filters.some(([operator, dimension]) => operator === 'is' && dimension === active);
+    const dimension = filtered && active !== 'visit:device' ? `${active}_version` : active;
+
+    return (
+        <PanelFrame
+            title="Devices"
+            tabs={[
+                ['visit:browser', 'Browsers'],
+                ['visit:os', 'Systems'],
+                ['visit:device', 'Sizes'],
+            ]}
+            active={active}
+            onChange={setActive}
+        >
+            <Breakdown key={dimension} {...props} dimension={dimension} />
+        </PanelFrame>
+    );
+}
+
+function Choice({
+    label,
+    options,
+    value,
+    onChange,
+    names = dimensionLabel,
+}: {
+    label: string;
+    options: string[];
+    value: string;
+    onChange: (value: string) => void;
+    names?: (value: string) => string;
+}) {
+    return (
+        <Select value={value} onValueChange={onChange}>
+            <SelectTrigger size="sm" aria-label={label}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {options.map((option) => (
+                    <SelectItem key={option} value={option}>
+                        {names(option)}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
+
+interface GoalsPanelProps extends PanelProps {
+    canEdit: boolean;
+    funnels: { id: number; name: string }[];
+}
+
+export function GoalsPanel({ funnels, ...props }: GoalsPanelProps) {
+    const [active, setActive] = useState('goals');
+    const tabs: [string, string][] = [
+        ['goals', 'Goals'],
+        ['properties', 'Properties'],
+        ['funnels', 'Funnels'],
+    ];
+
+    return (
+        <PanelFrame className="min-h-52" title="Goals" tabs={tabs} active={active} onChange={setActive}>
+            {active === 'goals' && (
+                <Breakdown {...props} dimension="event:goal" metrics={['visitors', 'conversion_rate', 'events']} />
+            )}
+            {active === 'properties' && <Properties {...props} />}
+            {active === 'funnels' && <Funnels funnels={funnels} {...props} />}
+        </PanelFrame>
+    );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+    return <p className="text-muted-foreground mx-auto max-w-sm py-16 text-center text-sm">{children}</p>;
+}
+
+function Properties(props: PanelProps) {
+    const { site, view, tick } = props;
+    const [selected, setSelected] = useState('');
+    const { data, error, retry } = useReport<string[]>(`/sites/${site.domain}/properties`, listQuery(view), tick);
+    if (error) return <Failure error={error} retry={retry} />;
+    if (!data) return <Skeleton className="h-64" />;
+    if (data.length === 0) return <Empty>The events of this period have no custom properties.</Empty>;
+
+    const key = data.includes(selected) ? selected : data[0];
+    const dimension = `event:props:${key}`;
+    const present: Filter[] = [['is_not', dimension, ['(none)']]];
+    const filtered = view.filters.some(([, name]) => name === dimension);
+
+    return (
+        <>
+            <Choice label="Property" options={data} value={key} onChange={setSelected} names={(name) => name} />
+            <Breakdown
+                key={dimension}
+                {...props}
+                dimension={dimension}
+                filters={filtered ? [] : present}
+                metrics={['visitors', 'events']}
+            />
+        </>
+    );
+}
+
+function listQuery(view: View) {
+    return { metrics: ['visitors'], date_range: dateRange(view), filters: view.filters };
+}
+
+function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
+    const [selected, setSelected] = useState(String(funnels[0]?.id ?? ''));
+    const { data, error, retry } = useReport<{ goal: string; visitors: number }[]>(
+        `/sites/${site.domain}/funnels/${selected}`,
+        selected ? listQuery(view) : null,
+        tick,
+    );
+    if (funnels.length === 0) {
+        return (
+            <div className="grid justify-items-center gap-3 py-12 text-center text-sm">
+                <p className="text-muted-foreground">A funnel shows how many visitors reach each step, in order.</p>
+                {canEdit && (
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={`/sites/${site.domain}/settings#funnels`}>
+                            <Plus /> Add a funnel
+                        </Link>
+                    </Button>
+                )}
+            </div>
+        );
+    }
+    if (error) return <Failure error={error} retry={retry} />;
+    const first = data?.[0]?.visitors ?? 0;
+
+    return (
+        <>
+            <div className="flex flex-wrap items-center gap-3">
+                <Choice
+                    label="Funnel"
+                    options={funnels.map((funnel) => String(funnel.id))}
+                    value={selected}
+                    onChange={setSelected}
+                    names={(id) => funnels.find((funnel) => String(funnel.id) === id)?.name ?? id}
+                />
+                {data && first > 0 && (
+                    <p className="text-muted-foreground text-sm">
+                        <strong className="text-foreground">
+                            {formatMetric('percentage', ((data.at(-1)?.visitors ?? 0) / first) * 100)}
+                        </strong>{' '}
+                        of the visitors reach the last step
+                    </p>
+                )}
+            </div>
+            {!data ? (
+                <Skeleton className="h-64" />
+            ) : first === 0 ? (
+                <Empty>No visitor started this funnel in this period.</Empty>
+            ) : (
+                <ol className="grid gap-4">
+                    {data.map((step, index) => {
+                        const before = data[index - 1]?.visitors ?? step.visitors;
+                        const share = (step.visitors / first) * 100;
+                        return (
+                            <li key={index}>
+                                <div className="mb-1 flex justify-between gap-4 text-sm">
+                                    <span className="truncate font-medium">
+                                        {index + 1}. {step.goal}
+                                    </span>
+                                    <span className="tabular-nums">
+                                        {formatMetric('visitors', step.visitors)}
+                                        <span className="text-muted-foreground">
+                                            {' '}
+                                            ({formatMetric('percentage', share)})
+                                        </span>
+                                    </span>
+                                </div>
+                                <div className="bg-muted h-6 rounded-sm">
+                                    <div className="bg-chart h-full rounded-sm" style={{ width: `${share}%` }} />
+                                </div>
+                                {index > 0 && before > step.visitors && (
+                                    <p className="text-muted-foreground mt-1 text-xs">
+                                        {formatMetric('visitors', before - step.visitors)} left before this step (
+                                        {formatMetric('percentage', (1 - step.visitors / before) * 100)})
+                                    </p>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ol>
+            )}
+        </>
+    );
+}

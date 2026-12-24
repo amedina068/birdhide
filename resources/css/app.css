@@ -1,0 +1,177 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+/* The theme follows the system. There is no font download, so no third party sees the readers of the dashboard. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+    --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-chart: var(--chart);
+    --color-bar: var(--bar);
+    --color-good: var(--good);
+}
+
+:root {
+    color-scheme: light dark;
+    --radius: 0.625rem;
+    --background: oklch(0.984 0.003 180);
+    --foreground: oklch(0.21 0.015 195);
+    --card: oklch(1 0 0);
+    --card-foreground: var(--foreground);
+    --popover: oklch(1 0 0);
+    --popover-foreground: var(--foreground);
+    --primary: oklch(0.47 0.09 186);
+    --primary-foreground: oklch(0.99 0.005 186);
+    --secondary: oklch(0.955 0.006 186);
+    --secondary-foreground: var(--foreground);
+    --muted: oklch(0.955 0.006 186);
+    --muted-foreground: oklch(0.49 0.015 195);
+    --accent: oklch(0.955 0.006 186);
+    --accent-foreground: var(--foreground);
+    --destructive: oklch(0.55 0.21 27);
+    --border: oklch(0.905 0.008 190);
+    --input: oklch(0.86 0.01 190);
+    --ring: oklch(0.6 0.1 186);
+    --chart: oklch(0.52 0.095 186);
+    --bar: oklch(0.945 0.028 186);
+    --good: oklch(0.48 0.12 150);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --background: oklch(0.17 0.01 195);
+        --foreground: oklch(0.95 0.005 190);
+        --card: oklch(0.21 0.012 195);
+        --popover: oklch(0.24 0.013 195);
+        --primary: oklch(0.78 0.11 184);
+        --primary-foreground: oklch(0.19 0.03 190);
+        --secondary: oklch(0.28 0.014 195);
+        --muted: oklch(0.27 0.013 195);
+        --muted-foreground: oklch(0.72 0.012 195);
+        --accent: oklch(0.29 0.015 195);
+        --destructive: oklch(0.7 0.18 25);
+        --border: oklch(0.3 0.013 195);
+        --input: oklch(0.36 0.015 195);
+        --ring: oklch(0.65 0.1 184);
+        --chart: oklch(0.74 0.11 184);
+        --bar: oklch(0.3 0.04 188);
+        --good: oklch(0.76 0.14 152);
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    body {
+        @apply bg-background text-foreground;
+    }
+
+    button:not(:disabled),
+    [role='button'] {
+        cursor: pointer;
+    }
+}
+
+/* A fast answer needs no placeholder, so the placeholder shows only after 200 ms. */
+.skeleton {
+    animation:
+        skeleton-in 200ms 200ms both,
+        skeleton-pulse 2s 400ms ease-in-out infinite;
+}
+
+@keyframes skeleton-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes skeleton-pulse {
+    50% {
+        opacity: 0.5;
+    }
+}
+
+/* The first load shows the frame of the page until the JavaScript is ready. */
+#app:empty {
+    max-width: 72rem;
+    min-height: 100vh;
+    margin-inline: auto;
+    background:
+        linear-gradient(var(--accent) 0 0) 1.5rem 1.25rem / 7rem 1.5rem,
+        linear-gradient(var(--accent) 0 0) 1.5rem 5.25rem / 11rem 1.75rem,
+        linear-gradient(var(--card) 0 0) 1.5rem 8rem / calc(100% - 3rem) 23rem;
+    background-repeat: no-repeat;
+}
+
+/* The bar gets its line when the content moves under it. */
+.sticky-bar {
+    border-bottom: 1px solid transparent;
+}
+
+@supports (animation-timeline: scroll()) {
+    .sticky-bar {
+        animation: sticky-line linear both;
+        animation-timeline: scroll();
+        animation-range: 56px 72px;
+    }
+
+    @keyframes sticky-line {
+        to {
+            border-color: var(--border);
+        }
+    }
+}
+
+@media (max-height: 30rem) {
+    .sticky-bar {
+        position: static;
+    }
+}
+
+/* The system replaces the colors, so the state needs a line. */
+@media (forced-colors: active) {
+    [aria-pressed='true'],
+    [aria-current='page'] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}

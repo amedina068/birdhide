@@ -1,0 +1,135 @@
+//! The link that an administrator sends to a person. It works one time, for seven days.
+
+use laravel::auth::Auth;
+use laravel::db;
+use laravel::hash::Password;
+use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use sha2::{Digest, Sha256};
+
+use super::sites;
+use crate::models::User;
+use crate::models::user::Role;
+
+const LIFETIME: i64 = 7 * 86_400;
+
+#[derive(db::FromRow)]
+struct Invitation {
+    id: i64,
+    email: String,
+    role: String,
+    all_sites: bool,
+    sites: String,
+}
+
+/// Store an invitation and return its link. Only the hash of the token is stored.
+pub async fn invite(email: &str, role: Role, all_sites: bool, sites: &[i64]) -> laravel::Result<String> {
+    let token = laravel::str::random(40);
+    let hash = hash(&token);
+    let role = serde_json::to_value(role)?;
+    let role = role.as_str().unwrap_or_default();
+    let sites = serde_json::to_string(sites)?;
+    let expires_at = laravel::now().timestamp().as_second() + LIFETIME;
+    db::query!(
+        "INSERT INTO invitations (email, role, all_sites, sites, token_hash, expires_at)
+         VALUES ({email}, {role}, {all_sites}, {sites}, {hash}, {expires_at})
+         ON CONFLICT (email) DO UPDATE SET
+            role = excluded.role, all_sites = excluded.all_sites, sites = excluded.sites,
+            token_hash = excluded.token_hash, expires_at = excluded.expires_at"
+    )
+    .insert()
+    .await?;
+
+    Ok(laravel::url::to(&format!("/invitations/{token}")).to_string())
+}
+
+/// A change of the access also ends the open invitation. The old link must not give the old access back.
+pub async fn revoke(email: &str) -> laravel::Result<()> {
+    db::query!("DELETE FROM invitations WHERE email = {email}")
+        .delete()
+        .await?;
+
+    Ok(())
+}
+
+pub async fn show(Params(token): Params<String>) -> laravel::Result<Page> {
+    let invitation = find(&token).await?;
+
+    Ok(inertia::render(
+        "Invitation",
+        props! { token, email => invitation.email },
+    ))
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct Acceptance {
+    #[validate(required, min_length(10), confirmed)]
+    password: Password,
+}
+
+pub async fn accept(
+    auth: Auth<User>,
+    Params(token): Params<String>,
+    Valid(input): Valid<Acceptance>,
+) -> laravel::Result<Redirect> {
+    let invitation = find(&token).await?;
+    let role: Role = serde_json::from_value(invitation.role.into())?;
+    let id = invitation.id;
+    // The first request that deletes the row has the invitation.
+    if db::query!("DELETE FROM invitations WHERE id = {id}").delete().await? == 0 {
+        laravel::abort!(404);
+    }
+    let email = invitation.email.as_str();
+    let user = if let Some(mut user) = User::query().filter(User::email.eq(email)).first().await? {
+        update!(user {
+            password: input.password,
+            role,
+            all_sites: invitation.all_sites
+        })
+        .await?;
+        user
+    } else {
+        create!(User {
+            name: email,
+            email,
+            password: input.password,
+            role,
+            all_sites: invitation.all_sites
+        })
+        .await?
+    };
+    user.set_sites(&serde_json::from_str::<Vec<i64>>(&invitation.sites)?)
+        .await?;
+    auth.login(&user).remember(true).await?;
+
+    Ok(redirect!(sites::index))
+}
+
+pub async fn destroy(Params(id): Params<i64>) -> laravel::Result<Redirect> {
+    db::query!("DELETE FROM invitations WHERE id = {id}").delete().await?;
+
+    inertia::flash("toast", "Invitation canceled.")?;
+
+    Ok(Redirect::back())
+}
+
+async fn find(token: &str) -> laravel::Result<Invitation> {
+    let hash = hash(token);
+    let now = laravel::now().timestamp().as_second();
+    let found: Vec<Invitation> = db::query!(
+        "SELECT id, email, role, all_sites, sites FROM invitations WHERE token_hash = {hash} AND expires_at > {now}"
+    )
+    .select_as()
+    .await?;
+
+    found.into_iter().next().or_abort(404)
+}
+
+fn hash(token: &str) -> String {
+    Sha256::digest(token.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}

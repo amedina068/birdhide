@@ -1,0 +1,20 @@
+services:
+    birdhide:
+        image: ghcr.io/amedina068/birdhide
+        container_name: birdhide
+        restart: unless-stopped
+        ports:
+            - '127.0.0.1:8080:8080'
+        environment:
+            # The public URL of this server.
+            APP_URL: ${APP_URL:-http://localhost:8080}
+            # Set these three variables to send email reports with Resend.
+            MAIL_MAILER: ${MAIL_MAILER:-log}
+            MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-birdhide@example.com}
+            RESEND_API_KEY: ${RESEND_API_KEY:-}
+        volumes:
+            - birdhide:/data
+
+volumes:
+    birdhide:
+        name: birdhide

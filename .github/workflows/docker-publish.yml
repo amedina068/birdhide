@@ -1,0 +1,95 @@
+name: Docker image
+
+# Builds the Docker image for linux/amd64 and linux/arm64 and pushes it to
+# the GitHub Container Registry. A push of a "v*" tag publishes a release.
+# A manual run publishes the selected branch or tag.
+on:
+    push:
+        tags: ['v*']
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: docker-publish-${{ github.ref }}
+    cancel-in-progress: false
+
+jobs:
+    # cargo audit and npm audit, the same as on each push. A known advisory
+    # stops the release before the build, so the workflow pushes no image
+    # with a known vulnerable crate.
+    audit:
+        name: Dependency audit
+        uses: ./.github/workflows/audit.yml
+        permissions:
+            contents: read
+
+    publish:
+        name: Build and push
+        needs: audit
+        runs-on: ubuntu-latest
+        # Two platforms with a cold cache take about 40 minutes.
+        timeout-minutes: 90
+        # Only this job pushes the image.
+        permissions:
+            contents: read
+            packages: write
+
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # A registry path must be lowercase, and an owner name can have capitals.
+            - name: Set the image name
+              run: echo "IMAGE=ghcr.io/${OWNER,,}/birdhide" >> "$GITHUB_ENV"
+              env:
+                  OWNER: ${{ github.repository_owner }}
+
+            # QEMU runs only the short RUN steps of the arm64 runtime stage (apk add
+            # and one link). The Node stage and the Rust stage run on the platform
+            # of the runner. The Rust stage cross-compiles a static musl binary for
+            # each architecture with cargo-zigbuild.
+            - name: Set up QEMU
+              uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+            - name: Set up Docker Buildx
+              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - name: Log in to GHCR
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            # A tag v1.2.3 gives the image tags 1.2.3, 1.2, 1 and latest. A tag
+            # v0.1.0 gives 0.1.0, 0.1, 0 and latest. A pre-release tag such as
+            # v1.3.0-rc.1 gives only 1.3.0-rc.1, and "latest", "1.3" and "1" stay
+            # on the last stable release. Each tag push also gives sha-<commit>. A
+            # manual run on a branch gives the branch name and sha-<commit>.
+            - name: Read the image tags
+              id: meta
+              uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+              with:
+                  images: ${{ env.IMAGE }}
+                  flavor: |
+                      latest=auto
+                  tags: |
+                      type=semver,pattern={{version}}
+                      type=semver,pattern={{major}}.{{minor}}
+                      type=semver,pattern={{major}}
+                      type=ref,event=branch
+                      type=sha
+
+            - name: Build and push
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+              with:
+                  context: .
+                  platforms: linux/amd64,linux/arm64
+                  push: true
+                  tags: ${{ steps.meta.outputs.tags }}
+                  labels: ${{ steps.meta.outputs.labels }}
+                  build-args: |
+                      APP_VERSION=${{ steps.meta.outputs.version }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max

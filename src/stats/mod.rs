@@ -1,0 +1,647 @@
+//! One query engine for the Stats API and the dashboard.
+//!
+//! A query reads up to three sources: `visits`, `events` and `imported`. Each source returns plain sums for each
+//! group. This module adds the sums, and then it calculates the metrics from them.
+
+pub mod funnel;
+pub mod query;
+pub mod range;
+pub(crate) mod sql;
+
+use std::cmp::Ordering;
+use std::collections::HashMap;
+
+use laravel::db;
+use laravel::time::civil::Date;
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::models::goal::{VISIT_PREFIX, visited_path};
+use crate::models::{Goal, Site};
+use query::{Body, Column, Dimension, Filter, Metric, Query};
+use range::Unit;
+use sql::{Source, Sql};
+
+#[derive(Debug, Serialize)]
+pub struct Report {
+    pub results: Vec<Entry>,
+    pub meta: Meta,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<Box<Self>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Entry {
+    pub dimensions: Vec<String>,
+    pub metrics: Vec<Value>,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Meta {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_labels: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_rows: Option<usize>,
+}
+
+/// The sums of one group. All fields can be added across sources.
+#[derive(Clone, Debug, Default)]
+struct Sums {
+    visitors: i64,
+    visits: i64,
+    pageviews: i64,
+    events: i64,
+    /// The visits that the four fields below describe.
+    started: i64,
+    started_pageviews: i64,
+    bounces: i64,
+    duration: i64,
+    scroll: i64,
+    scrolled: i64,
+    engaged_ms: i64,
+    engaged: i64,
+}
+
+type Groups = HashMap<Vec<String>, Sums>;
+
+/// The outer error is a fault of the server. The inner error is a fault in the query, for a `400` response.
+pub async fn run(site: &Site, body: Body) -> laravel::Result<Result<Report, String>> {
+    let mut query = match prepare(site, body).await? {
+        Ok(query) => query,
+        Err(message) => return Ok(Err(message)),
+    };
+
+    let mut report = execute(site, &query).await?;
+    if let Some(mode) = query.include.comparison.take() {
+        query.range = match query.range.compared(&mode) {
+            Ok(range) => range,
+            Err(message) => return Ok(Err(message)),
+        };
+        report.comparison = Some(Box::new(execute(site, &query).await?));
+    }
+
+    Ok(Ok(report))
+}
+
+pub async fn prepare(site: &Site, body: Body) -> laravel::Result<Result<Query, String>> {
+    let earliest = if body.wants_all() { first_day(site).await? } else { None };
+
+    Ok(body.parse(&site.tz(), laravel::now().timestamp(), earliest))
+}
+
+async fn execute(site: &Site, query: &Query) -> laravel::Result<Report> {
+    let mut groups = collect(site, query).await?;
+    if query.dimensions.is_empty() && groups.is_empty() {
+        groups.insert(Vec::new(), Sums::default());
+    }
+    let totals = Totals::load(site, query).await?;
+
+    let mut results: Vec<Entry> = groups
+        .into_iter()
+        .map(|(dimensions, sums)| Entry {
+            metrics: query
+                .metrics
+                .iter()
+                .map(|metric| value(*metric, &sums, &dimensions, query, &totals))
+                .collect(),
+            dimensions,
+        })
+        .collect();
+    results.sort_by(|left, right| compare(left, right, &query.order_by));
+
+    let total_rows = query.include.total_rows.then_some(results.len());
+    let unit = query.dimensions.iter().find_map(|dimension| match dimension {
+        Dimension::Time(unit) => Some(*unit),
+        _ => None,
+    });
+
+    Ok(Report {
+        results: results.into_iter().skip(query.offset).take(query.limit).collect(),
+        meta: Meta {
+            time_labels: unit
+                .filter(|_| query.include.time_labels)
+                .map(|unit| query.range.labels(unit)),
+            total_rows,
+        },
+        comparison: None,
+    })
+}
+
+/// The visitors that `percentage` and the conversion rates divide by.
+#[derive(Default)]
+struct Totals {
+    percentage: i64,
+    /// Visitors with no goal filter, by the time dimensions of the query.
+    conversion: Groups,
+    /// Visitors with no goal filter, by all dimensions except the goal.
+    group: Groups,
+}
+
+impl Totals {
+    async fn load(site: &Site, query: &Query) -> laravel::Result<Self> {
+        let mut totals = Self::default();
+        let base = |dimensions: Vec<Dimension>, filters: Vec<Filter>| Query {
+            metrics: vec![Metric::Visitors],
+            dimensions,
+            filters,
+            ..query.clone()
+        };
+        let without_goals = || -> Vec<Filter> {
+            let of_goal = |dimension: &Dimension| matches!(dimension, Dimension::Goal | Dimension::Prop(_));
+            query
+                .filters
+                .iter()
+                .filter(|filter| !filter.uses(of_goal))
+                .cloned()
+                .collect()
+        };
+        let dimensions =
+            |keep: fn(&Dimension) -> bool| query.dimensions.iter().filter(|item| keep(item)).cloned().collect();
+
+        if query.metrics.contains(&Metric::Percentage) {
+            let sums = collect(site, &base(Vec::new(), query.filters.clone())).await?;
+            totals.percentage = sums.values().map(|sums| sums.visitors).sum();
+        }
+        if query.metrics.contains(&Metric::ConversionRate) {
+            totals.conversion = collect(site, &base(dimensions(is_time), without_goals())).await?;
+        }
+        if query.metrics.contains(&Metric::GroupConversionRate) {
+            totals.group = collect(site, &base(dimensions(is_group), without_goals())).await?;
+        }
+
+        Ok(totals)
+    }
+
+    fn visitors(groups: &Groups, row: &[String], query: &Query, keep: fn(&Dimension) -> bool) -> i64 {
+        let kept = query
+            .dimensions
+            .iter()
+            .zip(row)
+            .filter(|(dimension, _)| keep(dimension));
+        let key: Vec<String> = kept.map(|(_, value)| value.clone()).collect();
+
+        groups.get(&key).map_or(0, |sums| sums.visitors)
+    }
+}
+
+fn is_time(dimension: &Dimension) -> bool {
+    matches!(dimension, Dimension::Time(_))
+}
+
+fn is_group(dimension: &Dimension) -> bool {
+    !matches!(dimension, Dimension::Goal | Dimension::Prop(_))
+}
+
+fn value(metric: Metric, sums: &Sums, row: &[String], query: &Query, totals: &Totals) -> Value {
+    #[expect(clippy::cast_precision_loss, reason = "the sums are far below 2^52")]
+    let ratio = |part: i64, whole: i64| (whole > 0).then(|| part as f64 / whole as f64);
+    #[expect(clippy::cast_possible_truncation, reason = "the value is a rounded average")]
+    let whole = |value: Option<f64>| value.map(|value| value.round() as i64);
+    let decimals = |value: Option<f64>| (value.unwrap_or(0.0) * 100.0).round() / 100.0;
+    let percent = |part: i64, whole: i64| decimals(ratio(part * 100, whole));
+
+    match metric {
+        Metric::Visitors => json!(sums.visitors),
+        Metric::Visits => json!(sums.visits),
+        Metric::Pageviews => json!(sums.pageviews),
+        Metric::Events => json!(sums.events),
+        Metric::ViewsPerVisit => json!(decimals(ratio(sums.started_pageviews, sums.started))),
+        Metric::BounceRate => json!(whole(ratio(sums.bounces * 100, sums.started)).unwrap_or(0)),
+        Metric::VisitDuration => json!(whole(ratio(sums.duration, sums.started)).unwrap_or(0)),
+        Metric::ScrollDepth => json!(whole(ratio(sums.scroll, sums.scrolled))),
+        Metric::TimeOnPage => json!(whole(ratio(sums.engaged_ms, sums.engaged * 1000))),
+        Metric::Percentage => json!(percent(sums.visitors, totals.percentage)),
+        Metric::ConversionRate => {
+            json!(percent(
+                sums.visitors,
+                Totals::visitors(&totals.conversion, row, query, is_time)
+            ))
+        }
+        Metric::GroupConversionRate => {
+            json!(percent(
+                sums.visitors,
+                Totals::visitors(&totals.group, row, query, is_group)
+            ))
+        }
+    }
+}
+
+fn compare(left: &Entry, right: &Entry, order_by: &[(Column, bool)]) -> Ordering {
+    let number = |value: &Value| value.as_f64().unwrap_or(-1.0);
+    for (column, descending) in order_by {
+        let ordering = match column {
+            Column::Metric(index) => number(&left.metrics[*index]).total_cmp(&number(&right.metrics[*index])),
+            Column::Dimension(index) => left.dimensions[*index].cmp(&right.dimensions[*index]),
+        };
+        let ordering = if *descending { ordering.reverse() } else { ordering };
+        if ordering.is_ne() {
+            return ordering;
+        }
+    }
+
+    left.dimensions.cmp(&right.dimensions)
+}
+
+async fn collect(site: &Site, query: &Query) -> laravel::Result<Groups> {
+    let by_event = query.dimensions.iter().any(Dimension::of_event)
+        || query.filters.iter().any(|filter| filter.uses(Dimension::of_event));
+    let mut groups = Groups::new();
+
+    if by_event {
+        for goal in passes(site, query).await? {
+            for (key, sums) in read_events(site, query, &goal, true).await? {
+                add(groups.entry(key).or_default(), &sums);
+            }
+        }
+    } else {
+        groups = read_visits(site, query, true).await?;
+    }
+
+    // The second source only completes groups. It must not add a group that has no visitors.
+    if by_event && query.metrics.iter().any(|metric| metric.of_visit()) {
+        complete(&mut groups, read_visits(site, query, false).await?);
+    }
+    if !by_event && query.metrics.iter().any(|metric| metric.of_reading()) {
+        complete(&mut groups, read_events(site, query, &Pass::All, false).await?);
+    }
+
+    for (key, sums) in read_imported(site, query).await? {
+        add(groups.entry(key).or_default(), &sums);
+    }
+
+    Ok(groups)
+}
+
+fn complete(groups: &mut Groups, other: Groups) {
+    for (key, sums) in other {
+        if let Some(group) = groups.get_mut(&key) {
+            add(group, &sums);
+        }
+    }
+}
+
+fn add(sums: &mut Sums, other: &Sums) {
+    sums.visitors += other.visitors;
+    sums.visits += other.visits;
+    sums.pageviews += other.pageviews;
+    sums.events += other.events;
+    sums.started += other.started;
+    sums.started_pageviews += other.started_pageviews;
+    sums.bounces += other.bounces;
+    sums.duration += other.duration;
+    sums.scroll += other.scroll;
+    sums.scrolled += other.scrolled;
+    sums.engaged_ms += other.engaged_ms;
+    sums.engaged += other.engaged;
+}
+
+/// One page view can reach many goals, so a query by goal reads the events one time for each page goal.
+enum Pass {
+    All,
+    CustomEvents,
+    /// The name of a page goal.
+    Page(String),
+}
+
+async fn passes(site: &Site, query: &Query) -> laravel::Result<Vec<Pass>> {
+    if !query.dimensions.contains(&Dimension::Goal) {
+        return Ok(vec![Pass::All]);
+    }
+
+    let configured = Goal::query().filter(Goal::site_id.eq(site.id)).get().await?;
+    let mut names: Vec<String> = configured
+        .iter()
+        .map(|goal| format!("{VISIT_PREFIX}{}", goal.path))
+        .collect();
+    // A query can name a page goal that the site does not have.
+    for filter in &query.filters {
+        if let Filter::Match {
+            dimension: Dimension::Goal,
+            negated: false,
+            values,
+            ..
+        } = filter
+        {
+            names.extend(values.iter().filter(|value| visited_path(value).is_some()).cloned());
+            names.retain(|name| values.contains(name));
+        }
+    }
+    names.sort();
+    names.dedup();
+
+    Ok(std::iter::once(Pass::CustomEvents)
+        .chain(names.into_iter().map(Pass::Page))
+        .collect())
+}
+
+/// Add the dimension columns. A page goal is a constant, because the statement reads only one of them.
+fn select_dimensions(sql: &mut Sql, query: &Query, source: Source, pass: &Pass) {
+    for dimension in &query.dimensions {
+        sql.push("CAST(");
+        match (dimension, pass) {
+            (Dimension::Goal, Pass::Page(name)) => sql.text(name),
+            _ => sql.dimension(dimension, source, &query.range),
+        };
+        sql.push(" AS TEXT), ");
+    }
+}
+
+fn group_by(sql: &mut Sql, count: usize) {
+    if count > 0 {
+        let columns: Vec<String> = (1..=count).map(|index| index.to_string()).collect();
+        sql.push(" GROUP BY ").push(&columns.join(", "));
+    }
+}
+
+async fn read_visits(site: &Site, query: &Query, primary: bool) -> laravel::Result<Groups> {
+    let mut sql = Sql::default();
+    sql.push("SELECT ");
+    select_dimensions(&mut sql, query, Source::Visits, &Pass::All);
+    sql.push(if primary {
+        "COUNT(DISTINCT v.visitor), COUNT(*), SUM(v.pageviews), SUM(v.events), "
+    } else {
+        "0, 0, 0, 0, "
+    });
+    sql.push("COUNT(*), SUM(v.pageviews), SUM(v.bounce), SUM(v.duration), 0, 0, 0, 0 FROM visits v WHERE v.site_id = ")
+        .int(site.id)
+        .push(" AND v.started_at >= ")
+        .int(query.range.start)
+        .push(" AND v.started_at < ")
+        .int(query.range.end);
+
+    if !query.filters.is_empty() {
+        let of_one_event =
+            |dimension: &Dimension| matches!(dimension, Dimension::Name | Dimension::Goal | Dimension::Prop(_));
+        if query.filters.iter().any(|filter| filter.uses(of_one_event)) {
+            sql.push(" AND EXISTS (SELECT 1 FROM events e WHERE e.visit_id = v.id AND ")
+                .filters(&query.filters, Source::Events, &query.range)
+                .push(")");
+        } else {
+            sql.push(" AND ").filters(&query.filters, Source::Visits, &query.range);
+        }
+    }
+    group_by(&mut sql, query.dimensions.len());
+
+    groups(sql, query).await
+}
+
+async fn read_events(site: &Site, query: &Query, pass: &Pass, primary: bool) -> laravel::Result<Groups> {
+    let of_visit = |dimension: &Dimension| matches!(dimension, Dimension::Visit(_));
+    let joined = query.dimensions.iter().any(of_visit) || query.filters.iter().any(|filter| filter.uses(of_visit));
+    let reads = |metric: Metric| query.metrics.contains(&metric);
+    // Only page views have a page. Without this condition, a query by page also counts custom events.
+    let pages_only = query.dimensions.contains(&Dimension::Page) && !reads(Metric::Events) && {
+        let of_event =
+            |dimension: &Dimension| matches!(dimension, Dimension::Name | Dimension::Goal | Dimension::Prop(_));
+        !query.dimensions.iter().any(of_event) && !query.filters.iter().any(|filter| filter.uses(of_event))
+    };
+
+    let mut sql = Sql::default();
+    sql.push("SELECT ");
+    select_dimensions(&mut sql, query, Source::Events, pass);
+    if primary {
+        sql.push("COUNT(DISTINCT e.visitor), ")
+            .push(if reads(Metric::Visits) {
+                "COUNT(DISTINCT e.visit_id), "
+            } else {
+                "0, "
+            })
+            .push("SUM(e.name = 'pageview'), COUNT(*), ");
+    } else {
+        sql.push("0, 0, 0, 0, ");
+    }
+    sql.push("0, 0, 0, 0, ").push(if query.metrics.iter().any(|metric| metric.of_reading()) {
+        "SUM(e.scroll), COUNT(e.scroll), SUM(e.engaged), COUNT(DISTINCT CASE WHEN e.engaged > 0 THEN e.visit_id END)"
+    } else {
+        "0, 0, 0, 0"
+    });
+    sql.push(" FROM events e ")
+        .push(if joined {
+            "JOIN visits v ON v.id = e.visit_id "
+        } else {
+            ""
+        })
+        .push("WHERE e.site_id = ")
+        .int(site.id)
+        .push(" AND e.at >= ")
+        .int(query.range.start)
+        .push(" AND e.at < ")
+        .int(query.range.end);
+    match pass {
+        Pass::All if pages_only => sql.push(" AND e.name = 'pageview'"),
+        Pass::All => &mut sql,
+        Pass::CustomEvents => sql.push(" AND e.name <> 'pageview'"),
+        Pass::Page(name) => sql.push(" AND ").goal(name, false, Source::Events),
+    };
+    if !query.filters.is_empty() {
+        sql.push(" AND ").filters(&query.filters, Source::Events, &query.range);
+    }
+    group_by(&mut sql, query.dimensions.len());
+
+    groups(sql, query).await
+}
+
+async fn groups(sql: Sql, query: &Query) -> laravel::Result<Groups> {
+    let mut groups = Groups::new();
+    for row in sql.select().await? {
+        let mut key = Vec::with_capacity(query.dimensions.len());
+        for (index, dimension) in query.dimensions.iter().enumerate() {
+            let value: String = row.try_get(index)?;
+            key.push(match dimension {
+                Dimension::Time(unit) => query.range.label(*unit, value.parse().unwrap_or_default()),
+                _ => label(dimension, value),
+            });
+        }
+
+        let mut sums = [0_i64; 12];
+        for (index, sum) in sums.iter_mut().enumerate() {
+            *sum = row.try_get::<Option<i64>>(query.dimensions.len() + index)?.unwrap_or(0);
+        }
+        // Without dimensions, SQL returns one row of zeros for an empty table.
+        if sums[0] == 0 && sums[4] == 0 && sums[9] == 0 && sums[11] == 0 {
+            continue;
+        }
+        add(groups.entry(key).or_default(), &Sums::from(sums));
+    }
+
+    Ok(groups)
+}
+
+impl From<[i64; 12]> for Sums {
+    fn from(sums: [i64; 12]) -> Self {
+        let [
+            visitors,
+            visits,
+            pageviews,
+            events,
+            started,
+            started_pageviews,
+            bounces,
+            duration,
+            scroll,
+            scrolled,
+            engaged_ms,
+            engaged,
+        ] = sums;
+
+        Self {
+            visitors,
+            visits,
+            pageviews,
+            events,
+            started,
+            started_pageviews,
+            bounces,
+            duration,
+            scroll,
+            scrolled,
+            engaged_ms,
+            engaged,
+        }
+    }
+}
+
+fn label(dimension: &Dimension, value: String) -> String {
+    if value.is_empty() {
+        dimension.empty_label().to_owned()
+    } else {
+        value
+    }
+}
+
+/// Imported rows have the sums of one day for one dimension. They can answer a query only when the query
+/// uses no other dimension.
+async fn read_imported(site: &Site, query: &Query) -> laravel::Result<Groups> {
+    let mut groups = Groups::new();
+    let mut unit = None;
+    let mut found: Vec<&Dimension> = Vec::new();
+    for dimension in &query.dimensions {
+        match dimension {
+            Dimension::Time(Unit::Hour | Unit::Minute) => return Ok(groups),
+            Dimension::Time(time) => unit = Some(*time),
+            dimension => found.push(dimension),
+        }
+    }
+    query.filters.iter().for_each(|filter| filter.dimensions(&mut found));
+    if !query.range.full_days || found.iter().any(|dimension| *dimension != found[0]) {
+        return Ok(groups);
+    }
+
+    let passes = match found.first() {
+        Some(Dimension::Goal) if query.dimensions.contains(&Dimension::Goal) => passes(site, query).await?,
+        Some(Dimension::Goal) => vec![Pass::CustomEvents, Pass::Page(String::new())],
+        _ => vec![Pass::All],
+    };
+    for pass in passes {
+        let source = if matches!(pass, Pass::Page(_)) {
+            Source::ImportedPages
+        } else {
+            Source::Imported
+        };
+        let kind = match (found.first(), source) {
+            (None, _) => "total",
+            (Some(Dimension::Goal), Source::ImportedPages) | (Some(Dimension::Page), _) => "page",
+            (Some(Dimension::Goal | Dimension::Name), _) => "event",
+            (Some(Dimension::Visit(column)), _) => column,
+            (Some(_), _) => return Ok(groups),
+        };
+
+        let mut sql = Sql::default();
+        sql.push("SELECT ")
+            .push(if unit.is_some() { "day" } else { "''" })
+            .push(", ");
+        match &pass {
+            Pass::Page(name) => sql.text(name),
+            _ => sql.push("value"),
+        };
+        sql.push(
+            ", SUM(visitors), SUM(visits), SUM(pageviews), SUM(events), SUM(started), SUM(pageviews), SUM(bounces),
+             SUM(duration), SUM(scroll_sum), SUM(scroll_n), SUM(engaged), SUM(engaged_n)
+             FROM imported WHERE site_id = ",
+        )
+        .int(site.id)
+        .push(" AND kind = ")
+        .text(kind)
+        .push(" AND day >= ")
+        .text(query.range.first.to_string())
+        .push(" AND day <= ")
+        .text(query.range.last.to_string());
+        if let Pass::Page(name) = &pass
+            && !name.is_empty()
+        {
+            sql.push(" AND ").goal(name, false, source);
+        }
+        if !query.filters.is_empty() {
+            sql.push(" AND ").filters(&query.filters, source, &query.range);
+        }
+        sql.push(" GROUP BY 1, 2");
+
+        for row in sql.select().await? {
+            let day: String = row.try_get(0)?;
+            let value: String = row.try_get(1)?;
+            let key = query
+                .dimensions
+                .iter()
+                .map(|dimension| match (dimension, unit) {
+                    (Dimension::Time(_), Some(unit)) => day
+                        .parse()
+                        .map_or_else(|_| day.clone(), |day| query.range.day_label(unit, day)),
+                    _ => label(dimension, value.clone()),
+                })
+                .collect();
+            let mut sums = [0_i64; 12];
+            for (index, sum) in sums.iter_mut().enumerate() {
+                *sum = row.try_get(index + 2)?;
+            }
+            add(groups.entry(key).or_default(), &Sums::from(sums));
+        }
+    }
+
+    Ok(groups)
+}
+
+/// The first local day that has a visit or an imported row.
+pub async fn first_day(site: &Site) -> laravel::Result<Option<Date>> {
+    let id = site.id;
+    let visit = db::query!("SELECT started_at FROM visits WHERE site_id = {id} ORDER BY started_at LIMIT 1")
+        .scalar::<i64>()
+        .await?
+        .and_then(|second| laravel::time::Timestamp::from_second(second).ok())
+        .map(|at| at.to_zoned_datetime(site.tz()).date());
+    let imported = db::query!("SELECT day FROM imported WHERE site_id = {id} AND kind = 'total' ORDER BY day LIMIT 1")
+        .scalar::<String>()
+        .await?
+        .and_then(|day| day.parse().ok());
+
+    Ok(visit.into_iter().chain(imported).min())
+}
+
+/// The visitors that sent an event in the last five minutes.
+pub async fn current_visitors(site: &Site) -> laravel::Result<i64> {
+    let id = site.id;
+    let since = laravel::now().timestamp().as_second() - 300;
+    let count = db::query!("SELECT COUNT(DISTINCT visitor) FROM visits WHERE site_id = {id} AND last_at >= {since}")
+        .scalar::<i64>()
+        .await?;
+
+    Ok(count.unwrap_or(0))
+}
+
+pub async fn property_names(site: &Site, query: &Query) -> laravel::Result<Vec<String>> {
+    let mut sql = Sql::default();
+    sql.push(
+        "SELECT prop.key, COUNT(*) FROM events e JOIN visits v ON v.id = e.visit_id, json_each(e.props) prop
+         WHERE e.props IS NOT NULL AND e.site_id = ",
+    )
+    .int(site.id)
+    .push(" AND e.at >= ")
+    .int(query.range.start)
+    .push(" AND e.at < ")
+    .int(query.range.end);
+    if !query.filters.is_empty() {
+        sql.push(" AND ").filters(&query.filters, Source::Events, &query.range);
+    }
+    sql.push(" GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 50");
+
+    sql.select().await?.iter().map(|row| row.try_get(0)).collect()
+}

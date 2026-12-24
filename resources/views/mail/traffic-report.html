@@ -1,0 +1,49 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ domain }}</h1>
+    <p>{{ title }}, {{ dates }}</p>
+    {% call mail.table() %}
+        <table>
+            <tbody>
+                {% for total in totals %}
+                    <tr>
+                        <td>{{ total.name }}</td>
+                        <td align="right"><strong>{{ total.value }}</strong></td>
+                        <td align="right">{{ total.change }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endcall %}
+    {% for list in lists %}
+        {% if list.rows %}
+            {% call mail.table() %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th align="left">{{ list.name }}</th>
+                            <th align="right">Visitors</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in list.rows %}
+                            <tr>
+                                <td>{{ row[0] }}</td>
+                                <td align="right">{{ row[1] }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endcall %}
+        {% endif %}
+    {% endfor %}
+    {{ mail.button("Open the dashboard", url) }}
+{% endblock %}
+
+{% block footer %}
+    {% call mail.footer() %}
+        A user of {{ app_name }} added your address in the settings of {{ domain }}.
+    {% endcall %}
+{% endblock %}

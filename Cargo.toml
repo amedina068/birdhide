@@ -1,0 +1,45 @@
+[package]
+name = "birdhide"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+description = "Small self-hosted web analytics. One process, one SQLite file, and the Plausible script protocol."
+homepage = "https://birdhide.amedina.me"
+repository = "https://github.com/amedina068/birdhide"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["alloc", "aws-lc-sys"] }
+base64 = "0.23"
+csv = "1"
+laravel-rust = { version = "=0.5.0", features = ["database-sqlite"] }
+maxminddb = "0.34"
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+siphasher = "1"
+tower-http = { version = "0.7", default-features = false, features = ["compression-gzip"] }
+tracing = "0.1"
+url = "2"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = "symbols"

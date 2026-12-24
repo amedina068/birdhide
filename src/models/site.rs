@@ -1,0 +1,113 @@
+use laravel::auth::{Access, policy};
+use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::time::{Timestamp, tz::TimeZone};
+
+use super::User;
+use super::user::Role;
+
+#[model(route_key = "domain")]
+pub struct Site {
+    pub id: i64,
+    pub domain: String,
+    /// The public id in the `/js/pa-<script_id>.js` URL.
+    pub script_id: String,
+    pub timezone: String,
+    pub public: bool,
+    /// The addresses that get the weekly report, divided by commas.
+    pub weekly_to: String,
+    pub monthly_to: String,
+    /// The addresses that get the traffic alerts, divided by commas.
+    pub alert_to: String,
+    /// The number of current visitors that starts an alert. Zero means no alert.
+    pub alert_above: i64,
+    /// An alert goes out if fewer visitors come in 12 hours. Zero means no alert.
+    pub alert_below: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl Site {
+    pub fn tz(&self) -> TimeZone {
+        TimeZone::get(&self.timezone).unwrap_or(TimeZone::UTC)
+    }
+
+    pub async fn by_domain(domain: &str) -> laravel::Result<Option<Self>> {
+        Self::query().filter(Self::domain.eq(domain)).first().await
+    }
+}
+
+pub struct SitePolicy;
+
+#[policy]
+impl SitePolicy {
+    /// A person with no access gets a `404`, so the answer does not tell that the site exists.
+    pub async fn view(user: Option<&User>, site: &Site) -> laravel::Result<Access> {
+        let allowed = site.public
+            || match user {
+                Some(user) => user.has_site(site.id).await?,
+                None => false,
+            };
+
+        Ok(if allowed {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        })
+    }
+
+    pub async fn update(user: &User, site: &Site) -> laravel::Result<Access> {
+        Ok(if user.role == Role::Viewer || !user.has_site(site.id).await? {
+            Access::deny_as_not_found()
+        } else {
+            Access::allow()
+        })
+    }
+}
+
+/// The stored form of a domain: lowercase, with no scheme, no `www.`, no port and no path.
+pub fn normalize_domain(input: &str) -> String {
+    let input = input.trim().to_lowercase();
+    let host = input.split_once("://").map_or(input.as_str(), |(_, rest)| rest);
+    let host = host.split(['/', '?', '#', ':']).next().unwrap_or_default();
+
+    host.strip_prefix("www.").unwrap_or(host).to_owned()
+}
+
+/// A normalized domain must look like a host name, for example `example.com` or `localhost`.
+pub fn is_domain(domain: &str) -> bool {
+    let labels = domain == "localhost" || domain.contains('.');
+    labels
+        && domain.split('.').all(|label| {
+            !label.is_empty()
+                && label
+                    .chars()
+                    .all(|char| char.is_alphanumeric() || matches!(char, '-' | '_'))
+        })
+}
+
+pub fn new_script_id() -> String {
+    laravel::str::random(21)
+}
+
+#[factory(Site)]
+pub struct SiteFactory;
+
+impl SiteFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<Site> {
+        create!(Site {
+            domain: format!("{}.test", laravel::str::random(12).to_lowercase()),
+            script_id: new_script_id(),
+            timezone: "UTC",
+            public: false,
+            weekly_to: "",
+            monthly_to: "",
+            alert_to: "",
+            alert_above: 0,
+            alert_below: 0,
+        })
+    }
+
+    pub fn public(self) -> Self {
+        self.state(|site, _| site.public(true))
+    }
+}
