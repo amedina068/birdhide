@@ -25,7 +25,7 @@ The screenshot shows the random data of `birdhide demo`.
 - It accepts the Plausible script tags, the events API and the Stats API v2.
 - It imports the history of Plausible and of Google Analytics 4.
 - It uses no cookies and does not store IP addresses.
-- The server uses approximately 30 MB of memory when it is idle.
+- The server uses approximately 14 MB of memory when it is idle. See [the server size](docs/benchmarks.md) for your traffic.
 
 ## Add the script to a site
 
@@ -244,7 +244,7 @@ Birdhide does not have these functions of Plausible:
 - Revenue goals
 - SMTP. The email reports need a Resend account.
 
-SQLite is a good fit for small and medium sites. In a test with 700,000 visits and 1.4 million events on a laptop, most reports for 28 days took less than 0.3 seconds. The reports for 12 months took from 0.3 to 6.3 seconds.
+SQLite is a good fit for small and medium sites. For 80,000 events in one month, 1 CPU and 512 MB of memory are sufficient. A report that needs more than 30 seconds stops with an error. See [the server size](docs/benchmarks.md).
 
 ## Development
 
