@@ -206,7 +206,7 @@ function seed(events) {
 }
 
 /** The queries of the dashboard at the same time, as in a browser. Returns the seconds until the last answer. */
-async function dashboard(key, range) {
+async function dashboard(key, range, filters = []) {
     const list = (dimension) => ({
         metrics: ['visitors', 'percentage'],
         dimensions: [dimension],
@@ -222,7 +222,7 @@ async function dashboard(key, range) {
     const began = performance.now();
     await Promise.all(
         queries.map(async (query) => {
-            const body = JSON.stringify({ site_id: DOMAIN, date_range: range, ...query });
+            const body = JSON.stringify({ site_id: DOMAIN, date_range: range, filters, ...query });
             const answer = await fetch(`http://localhost:${port}/api/v2/query`, { method: 'POST', headers, body });
             const text = await answer.text();
             if (!answer.ok) throw new Error(`${answer.status} ${text}`);
@@ -260,16 +260,19 @@ async function reports() {
 
         for (const limit of limits) {
             const facts = { events, disk_gb, cpus: limit[0], memory: limit[1] };
-            for (const range of ['28d', '12mo', 'all']) {
+            // The last case has a filter, so it reads the visits and not the totals.
+            const country = [['is', 'visit:country', ['MX']]];
+            for (const [range, filters] of [['28d'], ['12mo'], ['all'], ['28d', country], ['12mo', country]]) {
                 await start(limit);
                 spawnSync('sudo', ['sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches']);
                 const load = await watch(async () => {
-                    const first_s = await dashboard(key, range);
+                    const first_s = await dashboard(key, range, filters).catch(() => null);
+                    if (first_s === null) return { failed: true };
                     const next = [];
-                    for (let i = 0; i < 3; i++) next.push(await dashboard(key, range));
+                    for (let i = 0; i < 3; i++) next.push(await dashboard(key, range, filters));
                     return { first_s, next_s: next.sort((a, b) => a - b)[1] };
                 });
-                print({ mode, range, ...facts, ...load });
+                print({ mode, range, filter: Boolean(filters), ...facts, ...load });
                 stop();
             }
             await start(limit);
