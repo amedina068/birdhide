@@ -39,6 +39,21 @@ const BOTS: &[&str] = &[
     "perplexity-user",
     "dataprovider",
     "validator",
+    "vercel-",
+    "netlify",
+    "meta-external",
+    "ptst",
+    "gtmetrix",
+    "barkrowler",
+    "google-read-aloud",
+    "google-extended",
+    "cohere-ai",
+    "site24x7",
+    "statuscake",
+    "datadog",
+    "whatsapp",
+    "better stack",
+    "siteaudit",
 ];
 
 #[derive(Debug, PartialEq, Eq)]

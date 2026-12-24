@@ -51,9 +51,7 @@ async fn half_day_visitors(site: &Site) -> laravel::Result<Option<i64>> {
         return Ok(None);
     }
 
-    db::query!("SELECT COUNT(DISTINCT visitor) FROM visits WHERE site_id = {id} AND last_at >= {since}")
-        .scalar::<i64>()
-        .await
+    Ok(Some(stats::visitors_since(site, since).await?))
 }
 
 async fn send(site: &Site, title: &str, text: String) -> laravel::Result<()> {

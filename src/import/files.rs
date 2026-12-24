@@ -13,7 +13,7 @@ use crate::export;
 use crate::ingest::source;
 
 /// A ZIP file can expand to much more than its own size. This is the limit for all its files together.
-const MAX_SIZE: u64 = 1024 * 1024 * 1024;
+const MAX_SIZE: u64 = 32 * 1024 * 1024 * 1024;
 
 /// Read a ZIP file, a CSV file or a folder with CSV files. The error is a message for the user.
 pub fn read(path: &Path, name: &str, rows: &mut Rows) -> Result<(), String> {
@@ -32,17 +32,22 @@ pub fn read(path: &Path, name: &str, rows: &mut Rows) -> Result<(), String> {
             let mut archive = zip::ZipArchive::new(file).map_err(|error| failed(&error))?;
             let mut size = 0;
             for index in 0..archive.len() {
+                size += archive.by_index_raw(index).map_err(|error| failed(&error))?.size();
+            }
+            if size > MAX_SIZE {
+                return Err(format!("The files in {name} have more than 32 GB."));
+            }
+            rows.expect(size);
+            for index in 0..archive.len() {
                 let entry = archive.by_index(index).map_err(|error| failed(&error))?;
-                size += entry.size();
-                if size > MAX_SIZE {
-                    return Err(format!("The files in {name} have more than 1 GB."));
-                }
                 let limit = entry.size();
                 let name = entry.name().map_err(|error| failed(&error))?;
                 let name = name.rsplit('/').next().unwrap_or_default().to_owned();
                 files += usize::from(read_csv(&name, entry.take(limit), rows)?);
+                rows.finish_file(limit);
             }
         } else {
+            rows.expect(file.metadata().map_or(0, |file| file.len()));
             files += usize::from(read_csv(name, file, rows)?);
         }
     }
@@ -50,7 +55,7 @@ pub fn read(path: &Path, name: &str, rows: &mut Rows) -> Result<(), String> {
     if files == 0 {
         return Err("Found no report. Use the ZIP file of Plausible or the CSV file of Birdhide.".to_owned());
     }
-    Ok(())
+    rows.send_blocking()
 }
 
 /// Returns `false` for a file that is not a report.
@@ -63,7 +68,9 @@ fn read_csv(name: &str, input: impl Read, rows: &mut Rows) -> Result<bool, Strin
         .headers()
         .map_err(|error| format!("The file {name} is not valid: {error}."))?;
     if headers == export::HEADER.as_slice() {
-        for record in reader.records() {
+        let mut records = reader.records();
+        while let Some(record) = records.next() {
+            rows.read_to(records.reader().position().byte())?;
             let record = record.map_err(|error| format!("The file {name} is not valid: {error}."))?;
             let kind = export::kinds()
                 .find(|kind| *kind == &record[0])
@@ -112,7 +119,9 @@ fn read_plausible(
         return Ok(false);
     }
 
-    for record in reader.deserialize::<HashMap<String, String>>() {
+    let mut records = reader.deserialize::<HashMap<String, String>>();
+    while let Some(record) = records.next() {
+        rows.read_to(records.reader().position().byte())?;
         let record = record.map_err(|error| format!("The file {name} is not valid: {error}."))?;
         let text = |name: &str| record.get(name).cloned().unwrap_or_default();
         let number = |name: &str| {

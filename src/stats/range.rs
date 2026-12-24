@@ -140,6 +140,18 @@ impl Range {
         }
     }
 
+    /// Today is not complete, so its comparison stops at the same time of the day. In a long range, one part of a day
+    /// has almost no effect, and full days can use the daily totals.
+    pub fn until_same_time(self, current: &Self, now: Timestamp) -> Self {
+        let elapsed = now.as_second() + 1 - current.start;
+        let days = (current.last - current.first).get_days();
+        if !current.full_days || days >= 7 || now.as_second() >= current.end {
+            return self;
+        }
+
+        Self::between(self.start, (self.start + elapsed).min(self.end), &self.tz).unwrap_or(self)
+    }
+
     pub fn default_unit(&self) -> Unit {
         match (self.last - self.first).get_days() {
             _ if self.end - self.start <= 3_600 => Unit::Minute,
@@ -308,6 +320,22 @@ mod tests {
     fn the_previous_period_has_the_same_length() {
         let previous = range(json!("7d"), "UTC").compared("previous_period").unwrap();
         assert_eq!(days(&previous), ("2026-03-01".to_owned(), "2026-03-07".to_owned()));
+    }
+
+    #[test]
+    fn a_day_that_is_not_complete_compares_with_the_same_hours() {
+        let now: Timestamp = "2026-03-15T10:00:00Z".parse().unwrap();
+        let hours = |period: &str| {
+            let current = Range::parse(&json!(period), &TimeZone::UTC, now, None).unwrap();
+            let before = current
+                .compared("previous_period")
+                .unwrap()
+                .until_same_time(&current, now);
+            (before.end - before.start) / 3_600
+        };
+        assert_eq!(hours("day"), 10);
+        assert_eq!(hours("yesterday"), 24);
+        assert_eq!(hours("month"), 15 * 24);
     }
 
     #[test]

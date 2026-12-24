@@ -4,6 +4,8 @@ use laravel::time::{Timestamp, tz::TimeZone};
 
 use super::User;
 use super::user::Role;
+use crate::import::queue;
+use crate::stats::sql::delete_in_steps;
 
 #[model(route_key = "domain")]
 pub struct Site {
@@ -33,6 +35,26 @@ impl Site {
 
     pub async fn by_domain(domain: &str) -> laravel::Result<Option<Self>> {
         Self::query().filter(Self::domain.eq(domain)).first().await
+    }
+
+    /// Delete the site and all its data. One statement for a large site holds the write lock for minutes, and the
+    /// events of all sites get an error after five seconds. Thus, the large tables go first, in small steps.
+    pub async fn erase(self) -> laravel::Result<()> {
+        queue::delete_files(&self).await?;
+        for (table, key) in [
+            ("events", "id"),
+            ("visits", "id"),
+            ("imported", "site_id, kind, day, value"),
+            ("daily", "site_id, report, day, value"),
+            ("monthly", "site_id, report, month, value"),
+        ] {
+            delete_in_steps(table, key, |sql| {
+                sql.push("site_id = ").int(self.id);
+            })
+            .await?;
+        }
+
+        self.delete().await
     }
 }
 

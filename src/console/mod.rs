@@ -1,17 +1,19 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use laravel::console::{Console, command};
 use laravel::model::{create, update};
+use laravel::stream::TryStreamExt;
 use laravel::time::tz::TimeZone;
 
 use crate::doctor::{self, Finding};
 use crate::google::ServiceAccount;
 use crate::http::handlers::setup;
-use crate::import::google;
-use crate::import::{Rows, files};
+use crate::import::queue;
 use crate::models::site::{is_domain, new_script_id, normalize_domain};
 use crate::models::user::Role;
 use crate::models::{Goal, Site, User, api_key};
+use crate::stats::rollup;
 use crate::{backup, demo, export};
 
 /// Print the URL of the page that creates the first user.
@@ -205,7 +207,7 @@ async fn delete_site(
         return Ok(());
     }
     let domain = site.domain.clone();
-    site.delete().await?;
+    site.erase().await?;
     console.info(format!("Site {domain} deleted."));
 
     Ok(())
@@ -224,6 +226,17 @@ async fn create_key(
     Ok(())
 }
 
+/// Build the daily and monthly totals now. The server also builds them in the background, but slowly.
+#[command("totals:build")]
+async fn build_totals(console: &mut Console) -> laravel::Result<()> {
+    for site in Site::query().get().await? {
+        rollup::run(&site, None).await?;
+        console.info(format!("The totals of {} are ready.", site.domain));
+    }
+
+    Ok(())
+}
+
 /// Import the ZIP file of a Plausible export, a folder with its CSV files, or the CSV file of a Birdhide export.
 #[command("import:file")]
 async fn import_file(
@@ -234,10 +247,11 @@ async fn import_file(
     console: &mut Console,
 ) -> laravel::Result<()> {
     let site = find_site(&domain).await?;
-    let mut rows = Rows::new(&site).await?;
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    files::read(&path, &name, &mut rows).map_err(laravel::Error::msg)?;
-    console.info(rows.save(&site).await?.message());
+    let message = queue::import_file(&site, &path, &name)
+        .await?
+        .map_err(laravel::Error::msg)?;
+    console.info(message);
 
     Ok(())
 }
@@ -255,11 +269,11 @@ async fn import_google(
 ) -> laravel::Result<()> {
     let site = find_site(&domain).await?;
     let account = ServiceAccount::parse(&std::fs::read(key)?).map_err(laravel::Error::msg)?;
-    let mut rows = Rows::new(&site).await?;
-    google::read(&site, &property, &account, &mut rows)
+    let id = queue::create_google(&site).await?;
+    let message = queue::import_google(&site, id, &property, &account)
         .await?
         .map_err(laravel::Error::msg)?;
-    console.info(rows.save(&site).await?.message());
+    console.info(message);
 
     Ok(())
 }
@@ -275,7 +289,11 @@ async fn export_site(
 ) -> laravel::Result<()> {
     let site = find_site(&domain).await?;
     check_folder(&path)?;
-    std::fs::write(&path, export::csv(&site).await?)?;
+    let mut file = std::fs::File::create(&path)?;
+    let mut parts = std::pin::pin!(export::csv(site));
+    while let Some(part) = parts.try_next().await? {
+        file.write_all(&part)?;
+    }
     console.info(format!("Wrote {}.", path.display()));
 
     Ok(())

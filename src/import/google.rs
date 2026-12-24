@@ -203,6 +203,14 @@ const REPORTS: &[Report] = &[
     },
 ];
 
+pub fn check_property(property: &str) -> Result<(), String> {
+    if property.is_empty() || !property.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("The property ID has only digits. Find it in the settings of Google Analytics.".to_owned());
+    }
+
+    Ok(())
+}
+
 /// Read all reports of a property. The inner error is a message for the user.
 pub async fn read(
     site: &Site,
@@ -210,10 +218,8 @@ pub async fn read(
     account: &ServiceAccount,
     rows: &mut Rows,
 ) -> laravel::Result<Result<(), String>> {
-    if property.is_empty() || !property.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Ok(Err(
-            "The property ID has only digits. Find it in the settings of Google Analytics.".to_owned(),
-        ));
+    if let Err(message) = check_property(property) {
+        return Ok(Err(message));
     }
     let now = laravel::now().timestamp();
     let token = match account.token(SCOPE).await? {
@@ -254,6 +260,11 @@ pub async fn read(
                     return Ok(Err(message));
                 }
             }
+            if rows.is_full()
+                && let Err(message) = rows.send().await
+            {
+                return Ok(Err(message));
+            }
             offset += lines.len();
             let total = body["rowCount"].as_u64().and_then(|count| usize::try_from(count).ok());
             if lines.is_empty() || offset >= total.unwrap_or(0) {
@@ -262,7 +273,7 @@ pub async fn read(
         }
     }
 
-    Ok(Ok(()))
+    Ok(rows.send().await)
 }
 
 /// Returns `None` for a row with no date, for example the row `(other)`.

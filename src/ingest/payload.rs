@@ -85,12 +85,9 @@ impl Payload {
 
         let engaged_ms = body
             .get("e")
-            .and_then(Value::as_i64)
+            .and_then(whole)
             .filter(|ms| (0..=MAX_ENGAGED_MS).contains(ms));
-        let scroll = body
-            .get("sd")
-            .and_then(Value::as_i64)
-            .filter(|depth| (0..=100).contains(depth));
+        let scroll = body.get("sd").and_then(whole).filter(|depth| (0..=100).contains(depth));
 
         Ok(Self {
             props: props(get("p", "props").or_else(|| get("m", "meta")))?,
@@ -114,6 +111,12 @@ impl Payload {
             .find(|(key, value)| key == name && !value.trim().is_empty())
             .map(|(_, value)| value.chars().take(255).collect())
     }
+}
+
+/// Some clients send a number with decimals.
+#[allow(clippy::cast_possible_truncation, reason = "the callers accept only small numbers")]
+fn whole(value: &Value) -> Option<i64> {
+    value.as_f64().map(|number| number.round() as i64)
 }
 
 fn props(value: Option<&Value>) -> Result<Map<String, Value>, &'static str> {

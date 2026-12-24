@@ -147,9 +147,10 @@ async fn save(
     let (visitor, previous) = visitor_ids(tx, now.div_euclid(DAY), identity).await?;
 
     let since = now - VISIT_TIMEOUT;
+    // Without the index name, SQLite reads each visit of the last 30 minutes.
     let open: Option<OpenVisit> = db::query!(
         tx,
-        "SELECT id, visitor FROM visits
+        "SELECT id, visitor FROM visits INDEXED BY visits_site_visitor
          WHERE site_id = {site_id} AND visitor IN ({visitor}, {previous}) AND last_at >= {since}
          ORDER BY last_at DESC LIMIT 1"
     )

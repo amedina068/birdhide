@@ -14,7 +14,8 @@ Birdhide is a small self-hosted web analytics server. It is a Laravel for Rust a
 
 - `src/ingest/` — Turns one event into a visit row and an event row. It has the bot list, the sources and the visitor hash.
 - `src/stats/` — The query engine. It merges `visits`, `events` and `imported`.
-- `src/import/` and `src/export.rs` — Plausible files, Google Analytics 4, and the CSV export.
+- `src/stats/rollup.rs` — The daily and monthly totals. A tick in the server builds them. A query with a filter reads the visits instead. `tests/feature/rollup.rs` compares the two.
+- `src/import/` and `src/export.rs` — Plausible files, Google Analytics 4, and the CSV export. `queue.rs` runs the imports in the background.
 - `src/http/handlers/mcp.rs` — The MCP server for AI agents. It only reads data.
 - `src/http/handlers/setup.rs` — The page that creates the first user.
 - `docker/birdhide` and `install.sh` — The start script of the image and the installer. `scripts/test-image.sh` tests both.

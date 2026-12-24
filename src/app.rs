@@ -6,7 +6,9 @@ use tower_http::compression::CompressionLayer;
 
 use crate::config::birdhide::Birdhide;
 use crate::http::middleware::{HandleInertiaRequests, cache_assets, private_pages};
+use crate::import::queue;
 use crate::models::User;
+use crate::stats::rollup;
 use crate::{alerts, backup, reports, routes};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -27,6 +29,16 @@ pub fn configure() -> ApplicationBuilder {
             ticks
                 .every(1.hour(), backup::run_due)
                 .name("backups")
+                .when(|host| host.is_server());
+            ticks
+                .every(1.minute(), rollup::run_due)
+                .name("rollups")
+                .immediately()
+                .when(|host| host.is_server());
+            ticks
+                .every(5.seconds(), queue::run_due)
+                .name("imports")
+                .immediately()
                 .when(|host| host.is_server());
             ticks
                 .every(1.minute(), alerts::send_due)

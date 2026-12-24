@@ -224,6 +224,15 @@ impl Dimension {
     }
 }
 
+impl Query {
+    /// An event has no country or source, so some queries of the events also need the visits.
+    pub fn uses_visits(&self) -> bool {
+        let of_visit = |dimension: &Dimension| matches!(dimension, Dimension::Visit(_));
+
+        self.dimensions.iter().any(of_visit) || self.filters.iter().any(|filter| filter.uses(of_visit))
+    }
+}
+
 impl Filter {
     pub fn parse(value: &Value) -> Result<Self, String> {
         let error = || format!("The filter {value} is not supported.");

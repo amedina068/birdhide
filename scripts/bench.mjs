@@ -178,6 +178,9 @@ function seed(events) {
         ['MX', 'Jalisco', 'Guadalajara'],
         ['DE', 'Berlin', 'Berlin'],
     ];
+    // Some pages are popular, and most pages get few views. A site with 12 million events has 240,000 pages.
+    const share = 'abs(random() % 1000000) / 1000000.0';
+    const page = `'/figures/marvel-legends-series-' || CAST(${share} * ${share} * ${share} * ${events / 50} AS INTEGER)`;
     const agents = [
         ['Desktop', 'Chrome', '140', 'Windows', '10'],
         ['Mobile', 'Safari', '18', 'iOS', '18'],
@@ -190,12 +193,12 @@ function seed(events) {
         SELECT i, 1, visitor, at, at + 60, 60, 2, 2, 0, '${DOMAIN}', page, page, source ->> 0, source ->> 1, '', '', '', '', '', '',
             place ->> 0, place ->> 1, place ->> 2, agent ->> 0, agent ->> 1, agent ->> 2, agent ->> 3, agent ->> 4
         FROM (SELECT i, random() AS visitor, ${first} + i * ${YEAR} / ${visits} AS at,
-            '/post-' || min(abs(random() % 500), abs(random() % 500)) AS page,
+            ${page} AS page,
             ${pick(sources)} AS source, ${pick(places)} AS place, ${pick(agents)} AS agent FROM n);
         INSERT INTO events
         SELECT v.id * 2 - 1 + s.step, 1, v.id, v.visitor, v.started_at + s.step * 60,
             CASE WHEN s.step = 1 AND v.id % 20 = 0 THEN 'Signup' ELSE 'pageview' END, v.hostname,
-            CASE s.step WHEN 0 THEN v.entry_page ELSE '/post-' || abs(random() % 500) END, NULL, abs(random() % 100), 30000
+            CASE s.step WHEN 0 THEN v.entry_page ELSE ${page} END, NULL, abs(random() % 100), 30000
         FROM visits v CROSS JOIN (SELECT 0 AS step UNION ALL SELECT 1) s ORDER BY v.id, s.step;
         INSERT INTO goals (site_id, path) VALUES (1, 'Signup');
         PRAGMA wal_checkpoint(TRUNCATE);`;
@@ -248,11 +251,16 @@ async function reports() {
         const key = inside('birdhide', 'key:create', 'bench').split('\n').pop();
         stop();
         seed(events);
+        await start(['2', '1g']);
+        const began = performance.now();
+        inside('birdhide', 'totals:build');
+        print({ mode: 'totals', events, seconds: round((performance.now() - began) / 1000) });
+        stop();
         const disk_gb = round(Number(run('sudo', 'stat', '-c', '%s', database())) / 1e9, 2);
 
         for (const limit of limits) {
             const facts = { events, disk_gb, cpus: limit[0], memory: limit[1] };
-            for (const range of ['28d', '12mo']) {
+            for (const range of ['28d', '12mo', 'all']) {
                 await start(limit);
                 spawnSync('sudo', ['sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches']);
                 const load = await watch(async () => {

@@ -2,14 +2,15 @@
 
 pub mod files;
 pub mod google;
+pub mod queue;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use laravel::db;
 use laravel::time::civil::Date;
-use serde_json::json;
+use tokio::sync::mpsc::{Receiver, Sender, channel};
 
 use crate::models::Site;
+use crate::stats;
 
 #[derive(Debug, Default)]
 pub struct Summary {
@@ -95,32 +96,39 @@ impl From<[i64; 11]> for Sums {
     }
 }
 
-/// The limits of one import. They protect the memory of the server.
-const MAX_ROWS: usize = 3_000_000;
 const MAX_VALUE: usize = 4_000;
+/// The rows that stay in memory before they go to the disk.
+const MAX_BUFFER: usize = 20_000;
 
-/// Sums by report, day and value.
+type Batch = BTreeMap<(&'static str, Date, String), Sums>;
+
+/// Collects sums by report, day and value. Full batches go to a channel, so a large file does not fill the memory.
 pub struct Rows {
     /// The first day that the site measured itself. Two sources for one day count each visitor two times.
     measured: Option<Date>,
-    sums: BTreeMap<(&'static str, Date, String), Sums>,
+    sums: Batch,
     skipped: usize,
+    /// The bytes of the complete file, and the bytes of its parts that are read. They give the progress.
+    size: u64,
+    done: u64,
+    position: u64,
+    sender: Sender<(Batch, i64)>,
 }
 
 impl Rows {
-    pub async fn new(site: &Site) -> laravel::Result<Self> {
-        let site_id = site.id;
-        let first = db::query!("SELECT started_at FROM visits WHERE site_id = {site_id} ORDER BY started_at LIMIT 1")
-            .scalar::<i64>()
-            .await?;
-
-        Ok(Self {
-            measured: first
-                .and_then(|second| laravel::time::Timestamp::from_second(second).ok())
-                .map(|at| at.to_zoned_datetime(site.tz()).date()),
+    pub async fn new(site: &Site) -> laravel::Result<(Self, Receiver<(Batch, i64)>)> {
+        let (sender, receiver) = channel(2);
+        let rows = Self {
+            measured: stats::first_visit_day(site).await?,
             sums: BTreeMap::new(),
             skipped: 0,
-        })
+            size: 0,
+            done: 0,
+            position: 0,
+            sender,
+        };
+
+        Ok((rows, receiver))
     }
 
     pub fn measured(&self) -> Option<Date> {
@@ -141,62 +149,49 @@ impl Rows {
             if value.len() > MAX_VALUE {
                 return Err("One value has more than 4000 bytes.".to_owned());
             }
-            if self.sums.len() >= MAX_ROWS {
-                return Err("The file has more than 3 million rows. Import a shorter period.".to_owned());
-            }
             fill(self.sums.entry((kind, day, value)).or_default());
         }
 
         Ok(())
     }
 
-    /// Save the rows. For each day of this import, they replace the rows of an older import.
-    pub async fn save(self, site: &Site) -> laravel::Result<Summary> {
-        const CHUNK: usize = 2_000;
+    fn is_full(&self) -> bool {
+        self.sums.len() >= MAX_BUFFER
+    }
 
-        let site_id = site.id;
-        let totals = self.sums.iter().filter(|((kind, ..), _)| *kind == "total");
-        let summary = Summary {
-            days: totals.clone().count(),
-            visitors: totals.map(|(_, sums)| sums.visitors).sum(),
-            skipped: self.skipped,
-        };
-        let days: BTreeSet<String> = self.sums.keys().map(|(_, day, _)| day.to_string()).collect();
-        let days = json!(days).to_string();
-        let rows: Vec<_> = self
-            .sums
-            .iter()
-            .map(|((kind, day, value), sums)| json!([kind, day.to_string(), value, sums.to_array()]))
-            .collect();
-        let chunks: Vec<String> = rows.chunks(CHUNK).map(|chunk| json!(chunk).to_string()).collect();
+    fn expect(&mut self, size: u64) {
+        self.size = size;
+    }
 
-        db::transaction(async |tx| {
-            db::query!(
-                tx,
-                "DELETE FROM imported WHERE site_id = {site_id} AND day IN (SELECT value FROM json_each({days}))"
-            )
-            .delete()
-            .await?;
-            for chunk in &chunks {
-                db::query!(
-                    tx,
-                    "INSERT INTO imported (
-                        site_id, kind, day, value, visitors, visits, pageviews, events, started, bounces, duration,
-                        scroll_sum, scroll_n, engaged, engaged_n
-                     )
-                     SELECT {site_id}, value ->> 0, value ->> 1, value ->> 2,
-                        value ->> '$[3][0]', value ->> '$[3][1]', value ->> '$[3][2]', value ->> '$[3][3]',
-                        value ->> '$[3][4]', value ->> '$[3][5]', value ->> '$[3][6]', value ->> '$[3][7]',
-                        value ->> '$[3][8]', value ->> '$[3][9]', value ->> '$[3][10]'
-                     FROM json_each({chunk})"
-                )
-                .insert()
-                .await?;
-            }
-            laravel::Result::Ok(())
-        })
-        .await?;
+    /// Note the position in the current file, and send the batch if it is full.
+    fn read_to(&mut self, position: u64) -> Result<(), String> {
+        self.position = position;
+        if self.is_full() { self.send_blocking() } else { Ok(()) }
+    }
 
-        Ok(summary)
+    fn finish_file(&mut self, size: u64) {
+        self.done += size;
+        self.position = 0;
+    }
+
+    fn progress(&self) -> i64 {
+        let percent = (self.done + self.position) * 100 / self.size.max(1);
+        i64::try_from(percent.min(100)).unwrap_or(100)
+    }
+
+    /// Send the batch from a thread that can wait. An error means that the import stopped.
+    fn send_blocking(&mut self) -> Result<(), String> {
+        let batch = (std::mem::take(&mut self.sums), self.progress());
+        self.sender
+            .blocking_send(batch)
+            .map_err(|_| "The import stopped.".to_owned())
+    }
+
+    async fn send(&mut self) -> Result<(), String> {
+        let batch = (std::mem::take(&mut self.sums), self.progress());
+        self.sender
+            .send(batch)
+            .await
+            .map_err(|_| "The import stopped.".to_owned())
     }
 }

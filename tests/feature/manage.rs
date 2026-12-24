@@ -1,8 +1,11 @@
+use std::path::Path;
+
 use laravel::db;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::Visitor;
+use app::import::queue;
 use app::models::{Funnel, Goal, Site, User, api_key};
 
 #[laravel::test]
@@ -52,12 +55,18 @@ async fn deleting_a_site_deletes_its_data(app: Application) -> laravel::Result<(
     let user = User::factory().create().await?;
     let site = Site::factory().create().await?;
     Visitor::new(&app, &site, 1).view("/").await;
+    let id = queue::create_upload(&site, "export.zip", 10).await?;
+    let import = queue::find(&site, id).await?.expect("the import exists");
+    import.add_part(0, b"half".to_vec()).await?;
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-imports/{}.upload", import.file));
+    assert!(file.exists());
 
     app.delete(format!("/sites/{}", site.domain))
         .acting_as(&user)
         .await
         .assert_redirect();
-    for table in ["sites", "visits", "events"] {
+    assert!(!file.exists());
+    for table in ["sites", "visits", "events", "imports"] {
         let sql = format!("SELECT COUNT(*) FROM {table}");
         let rows = db::default_connection()?
             .query(db::AssertSqlSafe(sql))

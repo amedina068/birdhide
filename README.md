@@ -91,6 +91,8 @@ To let an AI agent do the install, give it [INSTALL.md](INSTALL.md). There is al
 | `APP_URL` | The public URL, if another web server handles HTTPS |
 | `MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `RESEND_API_KEY` | The email reports. Set `MAIL_MAILER=resend`. |
 | `BACKUP_DIR` | The folder of the daily backups. The default is `/data/backups`. An empty value stops the backups. |
+| `BACKUP_KEEP` | The number of daily backups. The default is 7. Each backup is a full copy of the database. |
+| `IMPORT_DIR` | The folder of the uploaded files that wait for their import. The default is `/data/imports`. |
 | `GEOIP_DB` | The path of a location database. See [Locations](#locations). |
 | `TRUSTED_PROXIES` | The proxies that can set `X-Forwarded-For`. By default, the private networks. |
 
@@ -109,6 +111,7 @@ Run a command in the container, for example `docker exec birdhide birdhide site:
 | `site:list`, `site:delete <domain>` | List the sites, or delete a site and its data |
 | `key:create <name>` | Create an API key |
 | `import:file`, `import:google`, `export` | Move data. See [Import and export](#import-and-export-on-the-command-line). |
+| `totals:build` | Build the daily and monthly totals now. The server also builds them in the background. |
 | `backup <path>` | Write a copy of the database. See [Backups](#backups). |
 | `demo` | Create the site `demo.example` with random visits |
 
@@ -123,6 +126,8 @@ You can also keep the old tag and change only its host. Birdhide serves `plausib
 
 If a server sends events or reads reports, change the host of `/api/event` and `/api/v2/query`. For the reports, create an API key on the account page.
 
+The browser sends the file in small parts, and the server imports it in the background. The settings page shows the progress. If the server restarts during the import, the import continues.
+
 Import the history on the day that you change the tag. An import skips the first day that Birdhide measured, and all later days.
 
 ## Move from Google Analytics 4
@@ -132,7 +137,7 @@ Import the history on the day that you change the tag. An import skips the first
 3. In Google Analytics, give the email of the service account the role Viewer on the property.
 4. In Birdhide, open the settings of the site. Then enter the property ID and select the JSON key.
 
-Birdhide reads the property one time. It does not store the key.
+Birdhide reads the property one time, in the background. It does not store the key. If the server restarts during this import, start the import again.
 
 ## Import and export on the command line
 

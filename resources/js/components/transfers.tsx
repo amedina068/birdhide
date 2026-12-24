@@ -1,32 +1,15 @@
 import { Form } from '@inertiajs/react';
 import { Field } from '@/components/field';
+import { Imports } from '@/components/imports';
 import { Button } from '@/components/ui/button';
 
 /** The forms that import old reports, and the export link. */
 export function Transfers({ url }: { url: string }) {
     return (
         <>
-            <Form action={`${url}/import`} method="post" resetOnSuccess options={{ preserveScroll: true }}>
-                {({ errors, processing }) => (
-                    <div className="grid gap-3">
-                        <h3 className="font-medium">From Plausible, or from another Birdhide</h3>
-                        <Field
-                            label="Export file"
-                            name="file"
-                            type="file"
-                            accept=".zip,.csv"
-                            hint="In Plausible, open Site settings, then Imports & Exports. Use the ZIP file here."
-                            required
-                            error={errors.file}
-                        />
-                        <Button type="submit" variant="secondary" pending={processing} className="justify-self-start">
-                            {processing ? 'Importing…' : 'Import file'}
-                        </Button>
-                    </div>
-                )}
-            </Form>
+            <Imports url={`${url}/imports`} />
             <Form
-                action={`${url}/import/google`}
+                action={`${url}/imports/google`}
                 method="post"
                 resetOnSuccess
                 options={{ preserveScroll: true }}
@@ -58,7 +41,7 @@ export function Transfers({ url }: { url: string }) {
                             error={errors.key}
                         />
                         <Button type="submit" variant="secondary" pending={processing} className="justify-self-start">
-                            {processing ? 'Importing…' : 'Import from Google Analytics'}
+                            {processing ? 'Starting…' : 'Import from Google Analytics'}
                         </Button>
                     </div>
                 )}

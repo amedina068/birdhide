@@ -20,6 +20,10 @@ pub fn configure() -> ApplicationBuilder {
             ("DATABASE_URL", "sqlite::memory:"),
             ("GEOIP_DB", ""),
             ("MAIL_MAILER", "log"),
+            (
+                "IMPORT_DIR",
+                concat!(env!("CARGO_MANIFEST_DIR"), "/target/test-imports"),
+            ),
             ("INERTIA_SSR", "false"),
             ("SESSION_DRIVER", "memory"),
             ("TRUSTED_PROXIES", ""),

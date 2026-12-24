@@ -1,5 +1,7 @@
+use std::time::Duration;
+
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{LimitUploads, Throttle, Timeout};
+use laravel::http::middleware::{LimitBody, Throttle, Timeout};
 use laravel::prelude::*;
 use laravel::time::ToSpan;
 
@@ -8,6 +10,9 @@ use crate::http::handlers::{
     site_settings, sites, transfers,
 };
 use crate::http::middleware::{admin_only, can_edit_site};
+
+/// A filter on a year of a large site reads each visit.
+pub const REPORT_TIME: Duration = Duration::from_secs(120);
 
 pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
@@ -20,9 +25,11 @@ pub fn routes(route: &mut Router) {
     // These handlers also serve the guests of a public site, so they do their own check.
     route.get("/sites/{site}", sites::show);
     route.get("/sites/{site}/current", reports::current);
-    route.post("/sites/{site}/query", reports::show);
-    route.post("/sites/{site}/properties", reports::properties);
-    route.post("/sites/{site}/funnels/{id}", reports::funnel);
+    route.middleware(Timeout::after(REPORT_TIME)).group(|route| {
+        route.post("/sites/{site}/query", reports::show);
+        route.post("/sites/{site}/properties", reports::properties);
+        route.post("/sites/{site}/funnels/{id}", reports::funnel);
+    });
 
     // A link works with or without a session. The token is the permission.
     route.get("/invitations/{token}", invitations::show);
@@ -49,13 +56,14 @@ pub fn routes(route: &mut Router) {
             route.delete("/sites/{site}/segments/{id}", segments::destroy);
 
             route.get("/sites/{site}/export", transfers::show);
+            route.get("/sites/{site}/imports", transfers::index);
+            route.post("/sites/{site}/imports", transfers::store);
             route
-                .post("/sites/{site}/import", transfers::store)
-                .middleware(LimitUploads::megabytes(500))
+                .put("/sites/{site}/imports/{id}", transfers::update)
+                .middleware(LimitBody::megabytes(8))
                 .middleware(Timeout::after(5.minutes()));
-            route
-                .post("/sites/{site}/import/google", transfers::google)
-                .middleware(Timeout::after(10.minutes()));
+            route.delete("/sites/{site}/imports/{id}", transfers::destroy);
+            route.post("/sites/{site}/imports/google", transfers::google);
         });
 
         route.middleware(admin_only).group(|route| {

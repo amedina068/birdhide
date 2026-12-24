@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A benchmark for the CPU, the memory and the disk. See [docs/benchmarks.md](docs/benchmarks.md).
+- Daily and monthly totals. The server builds them in the background, and the reports of long periods with no filter read them.
+- Imports in the background, with their progress on the settings page. An import of a file continues after a restart. The limit of 3 million rows is gone, and a file can have 10 GB.
+- The command `totals:build`, and the variables `BACKUP_KEEP` and `IMPORT_DIR`.
 
 ### Changed
 
@@ -18,6 +21,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The reports show the logos of the sources, the browsers and the systems. The server has the logo files.
 - The dashboard uses the font Instrument Sans. The server has the font, so the browser sends no request to a third party.
 - The reports count the visitors of each UTC day separately. The numbers are the same, and the reports of large sites are faster.
+- A maximum of four reports read the database at the same time, so the events of the visitors do not wait for them.
+- A report can use 120 seconds. The limit was 30 seconds.
+- A backup needs less free space while the server writes it.
+
+### Fixed
+
+- The comparison of a day that is not complete stops at the same time of the day before.
+- The bot filter finds more monitors, crawlers and screenshot services.
+- The events API accepts an engagement time and a scroll depth with decimals.
+- The deletion of a large site does not stop the events of the other sites. It also deletes the files that wait for an import.
+- The search for the visit of an event, the number of current visitors and the list of sites read only the necessary rows.
+- The export of a large site reads one month at a time, so it needs less memory.
 
 ## [0.1.0] - 2026-12-24
 

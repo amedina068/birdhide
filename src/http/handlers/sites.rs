@@ -5,8 +5,11 @@ use laravel::db;
 use laravel::inertia::{self, props};
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::task;
+use laravel::time::ToSpan;
 use laravel::validation::invalid;
 use serde::Serialize;
+use tokio::sync::oneshot;
 
 use super::{sessions, site_settings};
 use crate::models::site::{is_domain, new_script_id, normalize_domain};
@@ -33,19 +36,22 @@ struct Hour {
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<impl IntoResponse> {
     let now = laravel::now().timestamp().as_second();
     let since = now - 86_400;
+    // The list of the sites lets SQLite use the index. Without it, these statements read each visit.
     let hours: Vec<Hour> = db::query!(
         "SELECT site_id, ({now} - started_at) / 3600 AS age, COUNT(DISTINCT visitor) AS visitors
-         FROM visits WHERE started_at > {since} GROUP BY 1, 2"
+         FROM visits WHERE site_id IN (SELECT id FROM sites) AND started_at > {since} GROUP BY 1, 2"
     )
     .select_as()
     .await?;
     // A visitor can be active in more than one hour, so the sum of the hours is not the total.
-    let totals: HashMap<i64, i64> =
-        db::query!("SELECT site_id, COUNT(DISTINCT visitor) FROM visits WHERE started_at > {since} GROUP BY 1")
-            .select_as::<(i64, i64)>()
-            .await?
-            .into_iter()
-            .collect();
+    let totals: HashMap<i64, i64> = db::query!(
+        "SELECT site_id, COUNT(DISTINCT visitor) FROM visits
+         WHERE site_id IN (SELECT id FROM sites) AND started_at > {since} GROUP BY 1"
+    )
+    .select_as::<(i64, i64)>()
+    .await?
+    .into_iter()
+    .collect();
 
     let sites: Vec<Card> = user
         .sites()
@@ -176,8 +182,22 @@ pub async fn show(Params(domain): Params<String>, auth: Auth<User>) -> laravel::
 }
 
 pub async fn destroy(site: Site) -> laravel::Result<Redirect> {
-    site.delete().await?;
-    inertia::flash("toast", "Site deleted.")?;
+    let (sender, done) = oneshot::channel();
+    task::background(async move {
+        site.erase().await?;
+        // A handler that does not wait anymore is not an error.
+        let _ = sender.send(());
+        Ok(())
+    })?;
+    // The deletion of a large site needs minutes.
+    let message = match task::timeout(2.seconds(), done).await {
+        Ok(result) => {
+            result?;
+            "Site deleted."
+        }
+        Err(_) => "The server deletes the site in the background. A large site needs some minutes.",
+    };
+    inertia::flash("toast", message)?;
 
     Ok(redirect!(index))
 }

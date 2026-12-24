@@ -6,6 +6,7 @@
 pub mod funnel;
 pub mod query;
 pub mod range;
+pub mod rollup;
 pub(crate) mod sql;
 
 use std::cmp::Ordering;
@@ -15,6 +16,7 @@ use laravel::db;
 use laravel::time::civil::Date;
 use serde::Serialize;
 use serde_json::{Value, json};
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 use crate::models::goal::{VISIT_PREFIX, visited_path};
 use crate::models::{Goal, Site};
@@ -64,6 +66,20 @@ struct Sums {
 
 type Groups = HashMap<Vec<String>, Sums>;
 
+#[derive(Default)]
+struct Collected {
+    groups: Groups,
+    /// The number of groups, when the database returned only the first ones.
+    total_rows: Option<usize>,
+}
+
+/// The reports that can use the database at the same time. The events of the visitors use the other connections.
+static TURNS: Semaphore = Semaphore::const_new(4);
+
+pub(crate) async fn turn() -> laravel::Result<SemaphorePermit<'static>> {
+    Ok(TURNS.acquire().await?)
+}
+
 /// The outer error is a fault of the server. The inner error is a fault in the query, for a `400` response.
 pub async fn run(site: &Site, body: Body) -> laravel::Result<Result<Report, String>> {
     let mut query = match prepare(site, body).await? {
@@ -71,10 +87,17 @@ pub async fn run(site: &Site, body: Body) -> laravel::Result<Result<Report, Stri
         Err(message) => return Ok(Err(message)),
     };
 
+    let _turn = turn().await?;
     let mut report = execute(site, &query).await?;
     if let Some(mode) = query.include.comparison.take() {
+        let has_time = query
+            .dimensions
+            .iter()
+            .any(|dimension| matches!(dimension, Dimension::Time(_)));
         query.range = match query.range.compared(&mode) {
-            Ok(range) => range,
+            // A chart shows the complete day before.
+            Ok(range) if has_time => range,
+            Ok(range) => range.until_same_time(&query.range, laravel::now().timestamp()),
             Err(message) => return Ok(Err(message)),
         };
         report.comparison = Some(Box::new(execute(site, &query).await?));
@@ -90,7 +113,7 @@ pub async fn prepare(site: &Site, body: Body) -> laravel::Result<Result<Query, S
 }
 
 async fn execute(site: &Site, query: &Query) -> laravel::Result<Report> {
-    let mut groups = collect(site, query).await?;
+    let Collected { mut groups, total_rows } = collect(site, query).await?;
     if query.dimensions.is_empty() && groups.is_empty() {
         groups.insert(Vec::new(), Sums::default());
     }
@@ -109,7 +132,7 @@ async fn execute(site: &Site, query: &Query) -> laravel::Result<Report> {
         .collect();
     results.sort_by(|left, right| compare(left, right, &query.order_by));
 
-    let total_rows = query.include.total_rows.then_some(results.len());
+    let total_rows = query.include.total_rows.then(|| total_rows.unwrap_or(results.len()));
     let unit = query.dimensions.iter().find_map(|dimension| match dimension {
         Dimension::Time(unit) => Some(*unit),
         _ => None,
@@ -159,14 +182,16 @@ impl Totals {
             |keep: fn(&Dimension) -> bool| query.dimensions.iter().filter(|item| keep(item)).cloned().collect();
 
         if query.metrics.contains(&Metric::Percentage) {
-            let sums = collect(site, &base(Vec::new(), query.filters.clone())).await?;
+            let sums = collect(site, &base(Vec::new(), query.filters.clone())).await?.groups;
             totals.percentage = sums.values().map(|sums| sums.visitors).sum();
         }
         if query.metrics.contains(&Metric::ConversionRate) {
-            totals.conversion = collect(site, &base(dimensions(is_time), without_goals())).await?;
+            totals.conversion = collect(site, &base(dimensions(is_time), without_goals())).await?.groups;
         }
         if query.metrics.contains(&Metric::GroupConversionRate) {
-            totals.group = collect(site, &base(dimensions(is_group), without_goals())).await?;
+            totals.group = collect(site, &base(dimensions(is_group), without_goals()))
+                .await?
+                .groups;
         }
 
         Ok(totals)
@@ -242,7 +267,11 @@ fn compare(left: &Entry, right: &Entry, order_by: &[(Column, bool)]) -> Ordering
     left.dimensions.cmp(&right.dimensions)
 }
 
-async fn collect(site: &Site, query: &Query) -> laravel::Result<Groups> {
+async fn collect(site: &Site, query: &Query) -> laravel::Result<Collected> {
+    if let Some(collected) = rollup::read(site, query).await? {
+        return Ok(collected);
+    }
+
     let by_event = query.dimensions.iter().any(Dimension::of_event)
         || query.filters.iter().any(|filter| filter.uses(Dimension::of_event));
     let mut groups = Groups::new();
@@ -269,7 +298,10 @@ async fn collect(site: &Site, query: &Query) -> laravel::Result<Groups> {
         add(groups.entry(key).or_default(), &sums);
     }
 
-    Ok(groups)
+    Ok(Collected {
+        groups,
+        total_rows: None,
+    })
 }
 
 fn complete(groups: &mut Groups, other: Groups) {
@@ -398,12 +430,18 @@ async fn read_visits(site: &Site, query: &Query, primary: bool) -> laravel::Resu
     }
     group_by(&mut sql, count);
 
-    groups(sql, query).await
+    Ok(groups(sql, query, false).await?.0)
+}
+
+fn visits_of(query: &Query) -> &'static str {
+    if query.uses_visits() {
+        "JOIN visits v ON v.id = e.visit_id "
+    } else {
+        ""
+    }
 }
 
 async fn read_events(site: &Site, query: &Query, pass: &Pass, primary: bool) -> laravel::Result<Groups> {
-    let of_visit = |dimension: &Dimension| matches!(dimension, Dimension::Visit(_));
-    let joined = query.dimensions.iter().any(of_visit) || query.filters.iter().any(|filter| filter.uses(of_visit));
     let reads = |metric: Metric| query.metrics.contains(&metric);
     // Only page views have a page. Without this condition, a query by page also counts custom events.
     let pages_only = query.dimensions.contains(&Dimension::Page) && !reads(Metric::Events) && {
@@ -432,11 +470,7 @@ async fn read_events(site: &Site, query: &Query, pass: &Pass, primary: bool) -> 
         "0, 0, 0, 0"
     });
     sql.push(" FROM events e ")
-        .push(if joined {
-            "JOIN visits v ON v.id = e.visit_id "
-        } else {
-            ""
-        })
+        .push(visits_of(query))
         .push("WHERE e.site_id = ")
         .int(site.id)
         .push(" AND e.at >= ")
@@ -454,11 +488,13 @@ async fn read_events(site: &Site, query: &Query, pass: &Pass, primary: bool) -> 
     }
     group_by(&mut sql, query.dimensions.len());
 
-    groups(sql, query).await
+    Ok(groups(sql, query, false).await?.0)
 }
 
-async fn groups(sql: Sql, query: &Query) -> laravel::Result<Groups> {
+/// Read the rows of a statement. With `counted`, the last column has the number of all groups.
+async fn groups(sql: Sql, query: &Query, counted: bool) -> laravel::Result<(Groups, Option<usize>)> {
     let mut groups = Groups::new();
+    let mut total = counted.then_some(0);
     for row in sql.select().await? {
         let mut key = Vec::with_capacity(query.dimensions.len());
         for (index, dimension) in query.dimensions.iter().enumerate() {
@@ -469,6 +505,9 @@ async fn groups(sql: Sql, query: &Query) -> laravel::Result<Groups> {
             });
         }
 
+        if counted {
+            total = usize::try_from(row.try_get::<i64>(query.dimensions.len() + 12)?).ok();
+        }
         let mut sums = [0_i64; 12];
         for (index, sum) in sums.iter_mut().enumerate() {
             *sum = row.try_get::<Option<i64>>(query.dimensions.len() + index)?.unwrap_or(0);
@@ -480,7 +519,7 @@ async fn groups(sql: Sql, query: &Query) -> laravel::Result<Groups> {
         add(groups.entry(key).or_default(), &Sums::from(sums));
     }
 
-    Ok(groups)
+    Ok((groups, total))
 }
 
 impl From<[i64; 12]> for Sums {
@@ -616,14 +655,22 @@ async fn read_imported(site: &Site, query: &Query) -> laravel::Result<Groups> {
     Ok(groups)
 }
 
+/// The local day of the first visit.
+pub async fn first_visit_day(site: &Site) -> laravel::Result<Option<Date>> {
+    let id = site.id;
+    let first = db::query!("SELECT started_at FROM visits WHERE site_id = {id} ORDER BY started_at LIMIT 1")
+        .scalar::<i64>()
+        .await?;
+
+    Ok(first
+        .and_then(|second| laravel::time::Timestamp::from_second(second).ok())
+        .map(|at| at.to_zoned_datetime(site.tz()).date()))
+}
+
 /// The first local day that has a visit or an imported row.
 pub async fn first_day(site: &Site) -> laravel::Result<Option<Date>> {
     let id = site.id;
-    let visit = db::query!("SELECT started_at FROM visits WHERE site_id = {id} ORDER BY started_at LIMIT 1")
-        .scalar::<i64>()
-        .await?
-        .and_then(|second| laravel::time::Timestamp::from_second(second).ok())
-        .map(|at| at.to_zoned_datetime(site.tz()).date());
+    let visit = first_visit_day(site).await?;
     let imported = db::query!("SELECT day FROM imported WHERE site_id = {id} AND kind = 'total' ORDER BY day LIMIT 1")
         .scalar::<String>()
         .await?
@@ -634,26 +681,35 @@ pub async fn first_day(site: &Site) -> laravel::Result<Option<Date>> {
 
 /// The visitors that sent an event in the last five minutes.
 pub async fn current_visitors(site: &Site) -> laravel::Result<i64> {
-    let id = site.id;
     let since = laravel::now().timestamp().as_second() - 300;
-    let count = db::query!("SELECT COUNT(DISTINCT visitor) FROM visits WHERE site_id = {id} AND last_at >= {since}")
-        .scalar::<i64>()
-        .await?;
+
+    visitors_since(site, since).await
+}
+
+/// Without the index name, SQLite reads each visit of the site.
+pub async fn visitors_since(site: &Site, since: i64) -> laravel::Result<i64> {
+    let id = site.id;
+    let count = db::query!(
+        "SELECT COUNT(DISTINCT visitor) FROM visits INDEXED BY visits_site_last
+         WHERE site_id = {id} AND last_at >= {since}"
+    )
+    .scalar::<i64>()
+    .await?;
 
     Ok(count.unwrap_or(0))
 }
 
 pub async fn property_names(site: &Site, query: &Query) -> laravel::Result<Vec<String>> {
+    let _turn = turn().await?;
     let mut sql = Sql::default();
-    sql.push(
-        "SELECT prop.key, COUNT(*) FROM events e JOIN visits v ON v.id = e.visit_id, json_each(e.props) prop
-         WHERE e.props IS NOT NULL AND e.site_id = ",
-    )
-    .int(site.id)
-    .push(" AND e.at >= ")
-    .int(query.range.start)
-    .push(" AND e.at < ")
-    .int(query.range.end);
+    sql.push("SELECT prop.key, COUNT(*) FROM events e ")
+        .push(visits_of(query))
+        .push("JOIN json_each(e.props) prop WHERE e.props IS NOT NULL AND e.site_id = ")
+        .int(site.id)
+        .push(" AND e.at >= ")
+        .int(query.range.start)
+        .push(" AND e.at < ")
+        .int(query.range.end);
     if !query.filters.is_empty() {
         sql.push(" AND ").filters(&query.filters, Source::Events, &query.range);
     }

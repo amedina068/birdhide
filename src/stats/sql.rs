@@ -1,6 +1,9 @@
 //! Compiles the dimensions and the filters of a query to SQL. All text from a request goes into a bound parameter.
 
+use std::time::Instant;
+
 use laravel::db::{self, Row};
+use laravel::task;
 
 use super::query::{Dimension, Filter};
 use super::range::Range;
@@ -46,7 +49,7 @@ impl Sql {
         self.push("?")
     }
 
-    pub async fn select(self) -> laravel::Result<Vec<Row>> {
+    fn statement(self) -> laravel::Result<db::Query<'static>> {
         let connection = db::default_connection()?;
         let mut query = connection.query(db::AssertSqlSafe(self.text));
         for bind in self.binds {
@@ -56,7 +59,21 @@ impl Sql {
             };
         }
 
-        query.select().await
+        Ok(query)
+    }
+
+    pub async fn select(self) -> laravel::Result<Vec<Row>> {
+        self.statement()?.select().await
+    }
+
+    pub async fn insert(self) -> laravel::Result<()> {
+        self.statement()?.insert().await?;
+
+        Ok(())
+    }
+
+    pub async fn delete(self) -> laravel::Result<u64> {
+        self.statement()?.delete().await
     }
 
     pub fn dimension(&mut self, dimension: &Dimension, source: Source, range: &Range) -> &mut Self {
@@ -150,5 +167,23 @@ impl Sql {
                 None => self.push("value = ").text(goal),
             },
         }
+    }
+}
+
+/// Delete the rows of a condition in small steps. `key` has the columns of the primary key. The events of the visitors
+/// get the write lock between two steps.
+pub async fn delete_in_steps(table: &str, key: &str, condition: impl Fn(&mut Sql)) -> laravel::Result<()> {
+    loop {
+        let step = Instant::now();
+        let mut sql = Sql::default();
+        sql.push(&format!(
+            "DELETE FROM {table} WHERE ({key}) IN (SELECT {key} FROM {table} WHERE "
+        ));
+        condition(&mut sql);
+        sql.push(" LIMIT 5000)");
+        if sql.delete().await? == 0 {
+            return Ok(());
+        }
+        task::sleep(step.elapsed()).await;
     }
 }

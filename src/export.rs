@@ -3,6 +3,7 @@
 //! The file has no visitor ids. For a full copy with each event, copy the SQLite file.
 
 use laravel::db;
+use laravel::stream::{Stream, try_stream};
 
 use crate::import::Sums;
 use crate::models::Site;
@@ -27,6 +28,8 @@ pub const HEADER: [&str; 14] = [
     "engaged_n",
 ];
 
+const ROWS: i64 = 20_000;
+
 pub fn kinds() -> impl Iterator<Item = &'static str> {
     ["total", "page", "event"]
         .into_iter()
@@ -46,42 +49,74 @@ pub fn unescape(value: &str) -> String {
     value.strip_prefix('\'').unwrap_or(value).to_owned()
 }
 
-pub async fn csv(site: &Site) -> laravel::Result<Vec<u8>> {
-    let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(HEADER)?;
-    let mut write = |kind: &str, day: &str, value: &str, sums: Sums| {
-        let start = [kind.to_owned(), day.to_owned(), escape(value)];
-        writer.write_record(start.into_iter().chain(sums.to_array().map(|sum| sum.to_string())))
-    };
+/// The parts of the file, in order. One statement reads one month or fewer rows than [`ROWS`], because all rows of a
+/// large site do not fit in the memory of a small server.
+pub fn csv(site: Site) -> impl Stream<Item = laravel::Result<Vec<u8>>> + Send {
+    try_stream! {
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(HEADER)?;
+        yield finish(writer)?;
 
-    let site_id = site.id;
-    let imported = db::query!(
-        "SELECT kind, day, value, visitors, visits, pageviews, events, started, bounces, duration, scroll_sum,
-            scroll_n, engaged, engaged_n
-         FROM imported WHERE site_id = {site_id} ORDER BY kind, day, value"
-    )
-    .select()
-    .await?;
-    for row in &imported {
-        let (kind, day, value): (String, String, String) = (row.try_get(0)?, row.try_get(1)?, row.try_get(2)?);
-        write(&kind, &day, &value, sums(row, 3)?)?;
-    }
-
-    let today = laravel::now().timestamp().to_zoned_datetime(site.tz()).date();
-    let first = stats::first_day(site).await?.unwrap_or(today).min(today);
-    if let Some(range) = Range::days(first, today, &site.tz()) {
+        let today = laravel::now().timestamp().to_zoned_datetime(site.tz()).date();
+        let first = stats::first_visit_day(&site).await?.filter(|first| *first <= today);
         for kind in kinds() {
-            for row in &measured(site, &range, kind).select().await? {
-                let day = range.label(Unit::Day, row.try_get(0)?);
-                let value: String = row.try_get(1)?;
-                write(kind, &day, &value, sums(row, 2)?)?;
+            let mut last = (String::new(), String::new());
+            loop {
+                let rows = imported(&site, kind, &last).await?;
+                let Some(row) = rows.last() else { break };
+                last = (row.try_get(0)?, row.try_get(1)?);
+                let mut writer = csv::Writer::from_writer(Vec::new());
+                for row in &rows {
+                    write(&mut writer, kind, row.try_get(0)?, row.try_get(1)?, sums(row, 2)?)?;
+                }
+                yield finish(writer)?;
+            }
+
+            let mut next = first;
+            while let Some(day) = next {
+                let end = day.last_of_month().min(today);
+                next = (end < today).then(|| end.tomorrow()).transpose()?;
+                let Some(range) = Range::days(day, end, &site.tz()) else { break };
+                let turn = stats::turn().await?;
+                let rows = measured(&site, &range, kind).select().await?;
+                drop(turn);
+                let mut writer = csv::Writer::from_writer(Vec::new());
+                for row in &rows {
+                    let day = range.label(Unit::Day, row.try_get(0)?);
+                    write(&mut writer, kind, day, row.try_get(1)?, sums(row, 2)?)?;
+                }
+                yield finish(writer)?;
             }
         }
     }
+}
 
+type Writer = csv::Writer<Vec<u8>>;
+
+fn write(writer: &mut Writer, kind: &str, day: String, value: String, sums: Sums) -> laravel::Result<()> {
+    let start = [kind.to_owned(), day, escape(&value)];
+    writer.write_record(start.into_iter().chain(sums.to_array().map(|sum| sum.to_string())))?;
+
+    Ok(())
+}
+
+fn finish(writer: Writer) -> laravel::Result<Vec<u8>> {
     writer
         .into_inner()
         .map_err(|error| laravel::Error::msg(error.to_string()))
+}
+
+/// The imported rows after a day and a value.
+async fn imported(site: &Site, kind: &str, (day, value): &(String, String)) -> laravel::Result<Vec<db::Row>> {
+    let site_id = site.id;
+    db::query!(
+        "SELECT day, value, visitors, visits, pageviews, events, started, bounces, duration, scroll_sum, scroll_n,
+            engaged, engaged_n
+         FROM imported WHERE site_id = {site_id} AND kind = {kind} AND (day, value) > ({day}, {value})
+         ORDER BY day, value LIMIT {ROWS}"
+    )
+    .select()
+    .await
 }
 
 fn sums(row: &db::Row, start: usize) -> laravel::Result<Sums> {
@@ -93,7 +128,7 @@ fn sums(row: &db::Row, start: usize) -> laravel::Result<Sums> {
     Ok(Sums::from(sums))
 }
 
-/// The day, the value and the columns of [`Sums`], from the visits and the events of the site.
+/// The day, the value and the columns of [`Sums`], from the visits and the events of a range.
 fn measured(site: &Site, range: &Range, kind: &str) -> Sql {
     let mut sql = Sql::default();
     match kind {
@@ -112,14 +147,16 @@ fn measured(site: &Site, range: &Range, kind: &str) -> Sql {
                         SUM(engaged) AS engaged, COUNT(DISTINCT CASE WHEN engaged > 0 THEN visit_id END) AS engaged_n
                     FROM events WHERE name = 'pageview' AND site_id = "
             ))
-            .int(site.id)
-            .push(&format!(
+            .int(site.id);
+            between(&mut sql, range, "at");
+            sql.push(&format!(
                 " GROUP BY 1, 2 UNION ALL
                     SELECT {visit_day}, entry_page, 0, 0, 0, COUNT(*), SUM(bounce), SUM(duration), 0, 0, 0, 0
                     FROM visits WHERE entry_page <> '' AND site_id = "
             ))
-            .int(site.id)
-            .push(" GROUP BY 1, 2)");
+            .int(site.id);
+            between(&mut sql, range, "started_at");
+            sql.push(" GROUP BY 1, 2)");
         }
         "event" => {
             let day = range.bucket_sql(Unit::Day, "at");
@@ -128,6 +165,7 @@ fn measured(site: &Site, range: &Range, kind: &str) -> Sql {
                  FROM events WHERE name <> 'pageview' AND site_id = "
             ))
             .int(site.id);
+            between(&mut sql, range, "at");
         }
         column => {
             let day = range.bucket_sql(Unit::Day, "started_at");
@@ -138,9 +176,17 @@ fn measured(site: &Site, range: &Range, kind: &str) -> Sql {
                  FROM visits WHERE site_id = "
             ))
             .int(site.id);
+            between(&mut sql, range, "started_at");
         }
     }
     sql.push(" GROUP BY 1, 2 ORDER BY 1, 2");
 
     sql
+}
+
+fn between(sql: &mut Sql, range: &Range, column: &str) {
+    sql.push(&format!(" AND {column} >= "))
+        .int(range.start)
+        .push(&format!(" AND {column} < "))
+        .int(range.end);
 }

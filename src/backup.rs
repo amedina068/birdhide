@@ -8,7 +8,7 @@ use laravel::db::{self, DatabaseManager};
 use crate::config::birdhide::Birdhide;
 
 const PREFIX: &str = "birdhide-";
-/// The number of daily copies in the backup folder.
+/// The number of daily copies in the backup folder, if `BACKUP_KEEP` is not set.
 const KEEP: usize = 7;
 
 pub async fn write(path: &Path) -> laravel::Result<()> {
@@ -24,7 +24,7 @@ pub async fn write(path: &Path) -> laravel::Result<()> {
     let copy = laravel::resolve::<DatabaseManager>()
         .await?
         .connect(ConnectionConfig::new(format!("sqlite://{target}?journal_mode=delete")))?;
-    db::query!(copy, "PRAGMA secure_delete = ON; DELETE FROM salts; VACUUM;")
+    db::query!(copy, "PRAGMA secure_delete = ON; DELETE FROM salts;")
         .unprepared()
         .await?;
 
@@ -70,7 +70,12 @@ pub async fn run(folder: &Path) -> laravel::Result<()> {
         })
         .collect();
     copies.sort();
-    for old in copies.iter().rev().skip(KEEP) {
+    let keep = laravel::config()
+        .section::<Birdhide>()
+        .backup_keep
+        .unwrap_or(KEEP)
+        .max(1);
+    for old in copies.iter().rev().skip(keep) {
         std::fs::remove_file(old)?;
     }
 

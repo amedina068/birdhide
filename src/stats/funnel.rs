@@ -13,9 +13,12 @@ pub struct Step {
 
 /// Count the visitors that reach each step in order. The range and the filters come from a normal query.
 pub async fn run(site: &Site, funnel: &Funnel, query: &Query) -> laravel::Result<Vec<Step>> {
+    let _turn = super::turn().await?;
     let steps = &funnel.steps.0;
     let mut sql = Sql::default();
-    sql.push("SELECT e.visitor, e.name, e.path FROM events e JOIN visits v ON v.id = e.visit_id WHERE e.site_id = ")
+    sql.push("SELECT e.visitor, e.name, e.path FROM events e ")
+        .push(super::visits_of(query))
+        .push("WHERE e.site_id = ")
         .int(site.id)
         .push(" AND e.at >= ")
         .int(query.range.start)

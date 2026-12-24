@@ -12,6 +12,14 @@ pub struct Birdhide {
     #[env("BACKUP_DIR")]
     pub backup_dir: Option<String>,
 
+    /// The number of daily copies in `BACKUP_DIR`.
+    #[env("BACKUP_KEEP")]
+    pub backup_keep: Option<usize>,
+
+    /// The folder for uploaded files that wait for their import.
+    #[env("IMPORT_DIR")]
+    pub import_dir: Option<String>,
+
     #[env("TRUSTED_PROXIES")]
     pub trusted_proxies: Option<String>,
 }

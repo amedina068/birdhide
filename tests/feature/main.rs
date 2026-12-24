@@ -5,6 +5,7 @@ mod manage;
 mod mcp;
 mod people;
 mod reports;
+mod rollup;
 mod search;
 mod setup;
 mod stats;
