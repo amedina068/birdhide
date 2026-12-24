@@ -1,5 +1,16 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Settings, WifiOff } from 'lucide-react';
+import {
+    Settings,
+    WifiOff,
+    ChartColumn,
+    LayoutGrid,
+    MapPin,
+    MonitorSmartphone,
+    Newspaper,
+    Target,
+    Waypoints,
+} from 'lucide-react';
+import { Monogram } from '@/components/dashboard/mark';
 import { useCallback, useEffect, useState } from 'react';
 import { Overview } from '@/components/dashboard/overview';
 import { DevicesPanel, DimensionPanel, GoalsPanel, SourcesPanel } from '@/components/dashboard/panels';
@@ -51,7 +62,7 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                         className="text-muted-foreground hover:text-foreground flex items-center gap-2 rounded-sm text-sm pointer-coarse:min-h-11"
                     >
                         <i
-                            className={`size-2 rounded-full ${current ? 'bg-chart ring-chart/30 ring-4' : 'bg-muted-foreground/50'}`}
+                            className={`size-2 rounded-full ${current ? 'bg-live ring-live/25 ring-4' : 'bg-muted-foreground/50'}`}
                             aria-hidden
                         />
                         {current} current {current === 1 ? 'visitor' : 'visitors'}
@@ -89,11 +100,11 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                 )}
             </div>
             {has_data ? (
-                <div className="grid gap-x-10 gap-y-12 md:grid-cols-2 xl:grid-cols-6">
-                    <Overview className="md:col-span-2 xl:col-span-6" {...panel} />
-                    <SourcesPanel className="xl:col-span-2" hasSearches={has_searches} {...panel} />
+                <div className="grid gap-4 md:grid-cols-2 lg:gap-5 min-[84rem]:grid-cols-6">
+                    <Overview className="md:col-span-2 min-[84rem]:col-span-6" {...panel} />
+                    <SourcesPanel className="min-[84rem]:col-span-2" hasSearches={has_searches} {...panel} />
                     <DimensionPanel
-                        className="xl:col-span-2"
+                        className="min-[84rem]:col-span-2"
                         title="Pages"
                         tabs={[
                             ['event:page', 'Top'],
@@ -103,7 +114,7 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                         {...panel}
                     />
                     <DimensionPanel
-                        className="xl:col-span-2"
+                        className="min-[84rem]:col-span-2"
                         title="Locations"
                         tabs={[
                             ['visit:country', 'Countries'],
@@ -112,9 +123,9 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                         ]}
                         {...panel}
                     />
-                    <DevicesPanel className="xl:col-span-2" {...panel} />
+                    <DevicesPanel className="min-[84rem]:col-span-2" {...panel} />
                     <GoalsPanel
-                        className="md:col-span-2 xl:col-span-4"
+                        className="md:col-span-2 min-[84rem]:col-span-4"
                         funnels={funnels}
                         canEdit={can_edit}
                         {...panel}
@@ -126,6 +137,15 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
         </AppLayout>
     );
 }
+
+const SECTIONS = [
+    ['Overview', ChartColumn],
+    ['Sources', Waypoints],
+    ['Pages', Newspaper],
+    ['Locations', MapPin],
+    ['Devices', MonitorSmartphone],
+    ['Goals', Target],
+] as const;
 
 /** The sections of the page and the other sites, in the side bar. */
 function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; hasData: boolean }) {
@@ -139,9 +159,9 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
                         Reports
                     </h2>
                     <ul className="grid gap-0.5">
-                        {['Overview', 'Sources', 'Pages', 'Locations', 'Devices', 'Goals'].map((title) => (
+                        {SECTIONS.map(([title, Icon]) => (
                             <RailLink key={title} href={`#${title.toLowerCase()}`}>
-                                {title}
+                                <Icon aria-hidden /> {title}
                             </RailLink>
                         ))}
                     </ul>
@@ -155,10 +175,13 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
                     <ul className="grid gap-0.5">
                         {sites.slice(0, 12).map((name) => (
                             <RailLink key={name} href={`/sites/${name}`} current={name === domain}>
+                                <Monogram name={name} className="size-5" />
                                 <span className="truncate">{name}</span>
                             </RailLink>
                         ))}
-                        <RailLink href="/">All sites</RailLink>
+                        <RailLink href="/">
+                            <LayoutGrid aria-hidden /> All sites
+                        </RailLink>
                     </ul>
                 </nav>
             )}

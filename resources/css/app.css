@@ -47,15 +47,16 @@
     --color-chart: var(--chart);
     --color-bar: var(--bar);
     --color-before: var(--before);
+    --color-live: var(--live);
+    --color-tint: var(--tint);
+    --color-tint-foreground: var(--tint-foreground);
     --color-good: var(--good);
 }
 
 :root {
     color-scheme: light dark;
     --radius: 0.5rem;
-    --background: oklch(0.965 0.008 165);
     --foreground: oklch(0.22 0.025 175);
-    --card: oklch(0.988 0.004 165);
     --card-foreground: var(--foreground);
     --popover: oklch(0.995 0.002 165);
     --popover-foreground: var(--foreground);
@@ -71,12 +72,15 @@
     --border: oklch(0.865 0.013 168);
     --input: oklch(0.8 0.015 168);
     --ring: oklch(0.55 0.09 172);
-    --chart: oklch(0.81 0.145 78);
-    --before: oklch(0.53 0.045 170);
     --bar: oklch(0.5 0.085 172);
     --good: oklch(0.46 0.11 155);
-    --view: oklch(0.255 0.036 173);
-    --view-edge: oklch(0.215 0.032 174);
+    --background: oklch(0.975 0.005 165);
+    --card: oklch(1 0 0);
+    --chart: oklch(0.6 0.115 172);
+    --before: oklch(0.86 0.04 170);
+    --live: oklch(0.72 0.16 60);
+    --tint: oklch(0.945 0.028 170);
+    --tint-foreground: oklch(0.44 0.085 172);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -97,26 +101,12 @@
         --ring: oklch(0.68 0.09 170);
         --bar: oklch(0.68 0.09 170);
         --good: oklch(0.78 0.13 155);
-        --view: oklch(0.235 0.031 173);
-        --view-edge: oklch(0.205 0.027 174);
+        --chart: oklch(0.74 0.115 170);
+        --before: oklch(0.42 0.035 170);
+        --live: oklch(0.8 0.15 70);
+        --tint: oklch(0.3 0.035 171);
+        --tint-foreground: oklch(0.84 0.08 168);
     }
-}
-
-/* The slot of the hide: a dark, wide view in both themes. It has its own colors for all that is inside. */
-.view {
-    --foreground: oklch(0.96 0.01 160);
-    --muted-foreground: oklch(0.76 0.025 165);
-    --popover: oklch(0.985 0.005 165);
-    --popover-foreground: oklch(0.22 0.025 175);
-    --border: oklch(0.36 0.034 172);
-    --input: oklch(0.42 0.034 172);
-    --accent: oklch(0.32 0.036 172);
-    --accent-foreground: var(--foreground);
-    --ring: var(--chart);
-    --good: oklch(0.83 0.13 155);
-    --destructive: oklch(0.78 0.13 28);
-    color: var(--foreground);
-    background: linear-gradient(var(--view-edge), var(--view) 65%);
 }
 
 @layer base {
@@ -156,14 +146,14 @@
 /* The first load shows the frame of the page until the JavaScript is ready. */
 #app:empty {
     min-height: 100vh;
-    background: linear-gradient(var(--view) 0 0) 1rem 8rem / calc(100% - 2rem) 24rem no-repeat;
+    background: linear-gradient(var(--border) 0 0) 1rem 8rem / calc(100% - 2rem) 24rem no-repeat;
 }
 
 @media (width >= 64rem) {
     #app:empty {
         background:
             linear-gradient(var(--border) 0 0) 15rem 0 / 1px 100% no-repeat,
-            linear-gradient(var(--view) 0 0) 17rem 5rem / calc(100% - 19rem) 27rem no-repeat;
+            linear-gradient(var(--border) 0 0) 17rem 5rem / calc(100% - 19rem) 27rem no-repeat;
     }
 }
 

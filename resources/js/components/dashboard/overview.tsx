@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    DoorOpen,
+    Eye,
+    Layers,
+    type LucideIcon,
+    MoveVertical,
+    Target,
+    Timer,
+    Undo2,
+    Users,
+    Zap,
+} from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateRange, hasGoal, intervals, PERIODS, type Site, type View } from '@/lib/dashboard';
@@ -62,14 +75,16 @@ export function Overview({ site, view, change, tick, className }: Props) {
         <section
             id="overview"
             aria-label="Overview"
-            className={cn('view scroll-mt-20 overflow-hidden rounded-xl', className)}
+            className={cn('bg-card scroll-mt-20 overflow-hidden rounded-xl border shadow-xs', className)}
         >
             <p role="status" className="sr-only">
                 {news}
             </p>
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 pt-5 sm:px-6">
                 <div aria-hidden>
-                    <p className="text-base">{name(metric)}</p>
+                    <p className="flex items-center gap-2 font-medium">
+                        <MetricIcon metric={metric} /> {name(metric)}
+                    </p>
                     {values || totals.error ? (
                         <p className="text-5xl leading-tight font-semibold tracking-tight sm:text-6xl">
                             {formatMetric(metric, values?.[metrics.indexOf(metric)])}
@@ -132,12 +147,15 @@ export function Overview({ site, view, change, tick, className }: Props) {
                         aria-pressed={key === metric}
                         onClick={() => change({ metric: key })}
                         className={cn(
-                            'hover:bg-accent focus-visible:ring-ring relative px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-inset sm:px-6',
+                            'hover:bg-accent focus-visible:ring-ring relative px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-inset min-[84rem]:px-6',
                             key === metric &&
-                                'before:bg-chart before:absolute before:inset-x-4 before:-top-px before:h-[3px] sm:before:inset-x-6',
+                                'bg-tint/60 before:bg-chart before:absolute before:inset-x-0 before:-top-px before:h-[3px]',
                         )}
                     >
-                        <span className="text-muted-foreground block truncate text-sm">{name(key)}</span>
+                        <span className="text-muted-foreground flex items-center gap-2 text-sm">
+                            <MetricIcon metric={key} />
+                            <span className="min-w-0 truncate">{name(key)}</span>
+                        </span>
                         <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
                             {values || totals.error ? (
                                 <span className="text-2xl font-semibold tracking-tight">
@@ -158,6 +176,25 @@ export function Overview({ site, view, change, tick, className }: Props) {
             </div>
         </section>
     );
+}
+
+const ICONS: Record<string, LucideIcon> = {
+    visitors: Users,
+    visits: DoorOpen,
+    pageviews: Eye,
+    events: Zap,
+    views_per_visit: Layers,
+    bounce_rate: Undo2,
+    visit_duration: Timer,
+    conversion_rate: Target,
+    scroll_depth: MoveVertical,
+    time_on_page: Timer,
+};
+
+function MetricIcon({ metric }: { metric: string }) {
+    const Icon = ICONS[metric] ?? Zap;
+
+    return <Icon className="text-tint-foreground size-4 shrink-0" aria-hidden />;
 }
 
 /** The text for a screen reader. It changes when the person changes the report, and not at each automatic update. */

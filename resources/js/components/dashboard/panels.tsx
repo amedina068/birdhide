@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { type LucideIcon, MapPin, MonitorSmartphone, Newspaper, Plus, Target, Waypoints } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -13,6 +13,14 @@ import { Failure } from './failure';
 
 const UTM = ['visit:utm_campaign', 'visit:utm_source', 'visit:utm_medium', 'visit:utm_content', 'visit:utm_term'];
 
+const ICONS: Record<string, LucideIcon> = {
+    Sources: Waypoints,
+    Pages: Newspaper,
+    Locations: MapPin,
+    Devices: MonitorSmartphone,
+    Goals: Target,
+};
+
 interface PanelFrameProps {
     title: string;
     tabs: [key: string, label: string][];
@@ -23,14 +31,22 @@ interface PanelFrameProps {
 }
 
 function PanelFrame({ title, tabs, active, onChange, className, children }: PanelFrameProps) {
+    const Icon = ICONS[title];
+
     return (
         <section
             id={title.toLowerCase()}
             aria-labelledby={`${title}-title`}
-            className={cn('border-foreground flex scroll-mt-20 flex-col gap-4 border-t-2 pt-3', className)}
+            className={cn('bg-card flex scroll-mt-20 flex-col gap-4 rounded-xl border p-5 shadow-xs', className)}
         >
-            <div className="grid gap-2">
-                <h2 id={`${title}-title`} className="text-xl font-semibold tracking-tight">
+            <div className="grid gap-3">
+                <h2 id={`${title}-title`} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+                    <span
+                        className="bg-tint text-tint-foreground grid size-8 place-items-center rounded-lg"
+                        aria-hidden
+                    >
+                        <Icon className="size-4.5" />
+                    </span>
                     {title}
                 </h2>
                 <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label={`List of ${title}`}>

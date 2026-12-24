@@ -9,6 +9,7 @@ import { flag, formatMetric, METRICS, valueName } from '@/lib/format';
 import { type Filter, type Row, useReport } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 import { Failure } from './failure';
+import { Mark } from './mark';
 
 const EMPTY = ['Direct / None', '(not set)', '(none)'];
 
@@ -126,7 +127,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                             key={metric}
                             scope="col"
                             className={cn(
-                                'w-[4.25rem] pb-2 text-right align-bottom font-medium',
+                                'w-16 pb-2 text-right align-bottom font-medium',
                                 index > 1 && 'w-24 max-sm:hidden',
                             )}
                         >
@@ -155,18 +156,20 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                             style={{ width: `${((row.metrics[0] ?? 0) / max) * 100}%` }}
                                             aria-hidden
                                         />
+                                        <span className="mr-2.5 flex w-6 shrink-0 justify-center" aria-hidden>
+                                            {dimension === 'visit:country' && flag(value) ? (
+                                                <span className="text-lg leading-none">{flag(value)}</span>
+                                            ) : (
+                                                <Mark dimension={dimension} value={name} />
+                                            )}
+                                        </span>
                                         <button
                                             type="button"
                                             title={name}
                                             disabled={!onSelect}
                                             onClick={() => onSelect?.(value)}
-                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 rounded-sm py-2 pr-2 text-left outline-hidden focus-visible:ring-2 line-clamp-2 wrap-anywhere pointer-coarse:min-h-11"
+                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 my-2 rounded-sm pr-2 text-left outline-hidden focus-visible:ring-2 line-clamp-2 wrap-anywhere pointer-coarse:min-h-11"
                                         >
-                                            {dimension === 'visit:country' && flag(value) && (
-                                                <span className="mr-2" aria-hidden>
-                                                    {flag(value)}
-                                                </span>
-                                            )}
                                             {name}
                                         </button>
                                         {page && !EMPTY.includes(value) && (

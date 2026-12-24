@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The dashboard has a new design. A side bar has the reports and the sites. The chart shows columns, with the comparison period behind them.
+- The reports show the logos of the sources, the browsers and the systems. The server has the logo files.
 - The dashboard uses the font Instrument Sans. The server has the font, so the browser sends no request to a third party.
 - The reports count the visitors of each UTC day separately. The numbers are the same, and the reports of large sites are faster.
 

@@ -13,6 +13,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
+import { Monogram } from '@/components/dashboard/mark';
 import { formatMetric } from '@/lib/format';
 
 interface SiteCard {
@@ -46,14 +47,14 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
                     <AddSite />
                 </div>
             ) : (
-                <ul className="grid gap-x-5 gap-y-6 sm:grid-cols-2 xl:grid-cols-3">
+                <ul className="grid gap-4 sm:grid-cols-2 lg:gap-5 xl:grid-cols-3">
                     {sites.map((site) => (
                         <li key={site.domain}>
                             <Link
                                 href={`/sites/${site.domain}`}
-                                className="group focus-visible:ring-ring block rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
+                                className="group focus-visible:ring-ring bg-card hover:border-ring block overflow-hidden rounded-xl border shadow-xs outline-hidden focus-visible:ring-2"
                             >
-                                <div className="view rounded-xl px-4 pt-4 transition-transform group-hover:-translate-y-0.5">
+                                <div className="px-4 pt-4">
                                     <p className="text-muted-foreground text-sm">
                                         <strong className="text-foreground mr-1.5 text-3xl font-semibold tracking-tight">
                                             {formatMetric('visitors', site.visitors)}
@@ -62,7 +63,8 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
                                     </p>
                                     <Columns values={site.hours} />
                                 </div>
-                                <div className="flex min-h-10 items-center gap-2 px-1 pt-1">
+                                <div className="flex min-h-12 items-center gap-2.5 border-t px-4">
+                                    <Monogram name={site.domain} />
                                     <span className="min-w-0 flex-1 truncate font-medium">{site.domain}</span>
                                     {site.public && <Badge variant="secondary">Public</Badge>}
                                 </div>

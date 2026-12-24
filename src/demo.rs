@@ -7,7 +7,7 @@ use crate::models::Site;
 const VISITS: i64 = 9_000;
 
 /// Each list has the frequent values more than one time.
-const SOURCES: &str = r#"[["Organic Search","Google"],["Organic Search","Google"],["Organic Search","Google"],["Direct",""],["Direct",""],["Direct",""],["AI Assistants","ChatGPT"],["Referral","news.ycombinator.com"],["Organic Social","Reddit"],["Organic Search","DuckDuckGo"],["Email","newsletter"]]"#;
+const SOURCES: &str = r#"[["Organic Search","Google"],["Organic Search","Google"],["Organic Search","Google"],["Direct",""],["Direct",""],["Direct",""],["AI Assistants","ChatGPT"],["Organic Social","Hacker News"],["Organic Social","Reddit"],["Organic Search","DuckDuckGo"],["Email","newsletter"]]"#;
 const PAGES: &str = r#"["/","/","/","/","/pricing","/pricing","/blog/sqlite-in-production","/blog/sqlite-in-production","/docs","/docs/install","/blog/no-cookies","/about"]"#;
 const PLACES: &str = r#"[["US","California","San Francisco"],["US","New York","New York"],["US","Texas","Austin"],["MX","Mexico City","Mexico City"],["MX","Jalisco","Guadalajara"],["DE","Berlin","Berlin"],["GB","England","London"],["ES","Madrid","Madrid"],["IN","Karnataka","Bengaluru"],["BR","São Paulo","São Paulo"]]"#;
 const AGENTS: &str = r#"[["Desktop","Chrome","140","Windows","10"],["Desktop","Chrome","140","Mac","15"],["Desktop","Firefox","143","GNU/Linux",""],["Desktop","Safari","18","Mac","15"],["Mobile","Safari","18","iOS","18"],["Mobile","Safari","18","iOS","18"],["Mobile","Chrome","140","Android","15"],["Desktop","Microsoft Edge","140","Windows","10"]]"#;
