@@ -117,7 +117,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
     return (
         <table className="w-full table-fixed text-sm">
             <thead>
-                <tr className="text-muted-foreground text-xs">
+                <tr className="text-muted-foreground text-[0.8125rem]">
                     <th scope="col" className="pb-2 text-left font-medium">
                         {dimensionLabel(dimension)}
                     </th>
@@ -126,8 +126,8 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                             key={metric}
                             scope="col"
                             className={cn(
-                                'w-[4.25rem] pb-2 align-bottom sm:w-24 sm:pl-2 text-right font-medium',
-                                index > 1 && 'max-sm:hidden',
+                                'w-[4.25rem] pb-2 text-right align-bottom font-medium',
+                                index > 1 && 'w-24 max-sm:hidden',
                             )}
                         >
                             {metric === 'visitors' ? 'Visitors' : METRICS[metric]}
@@ -160,7 +160,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                             title={name}
                                             disabled={!onSelect}
                                             onClick={() => onSelect?.(value)}
-                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 rounded-sm py-2 pr-2 text-left outline-hidden focus-visible:ring-2 max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate pointer-coarse:min-h-11"
+                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 rounded-sm py-2 pr-2 text-left outline-hidden focus-visible:ring-2 line-clamp-2 wrap-anywhere pointer-coarse:min-h-11"
                                         >
                                             {dimension === 'visit:country' && flag(value) && (
                                                 <span className="mr-2" aria-hidden>
@@ -186,7 +186,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                     <td
                                         key={metrics[index]}
                                         className={cn(
-                                            'pl-2 text-right tabular-nums max-sm:py-2 max-sm:align-top',
+                                            'pl-2 text-right tabular-nums py-2 align-top',
                                             index === 0 ? 'font-medium' : 'text-muted-foreground',
                                             index > 1 && 'max-sm:hidden',
                                         )}

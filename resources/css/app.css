@@ -46,6 +46,7 @@
     --color-ring: var(--ring);
     --color-chart: var(--chart);
     --color-bar: var(--bar);
+    --color-before: var(--before);
     --color-good: var(--good);
 }
 
@@ -71,6 +72,7 @@
     --input: oklch(0.8 0.015 168);
     --ring: oklch(0.55 0.09 172);
     --chart: oklch(0.81 0.145 78);
+    --before: oklch(0.53 0.045 170);
     --bar: oklch(0.5 0.085 172);
     --good: oklch(0.46 0.11 155);
     --view: oklch(0.255 0.036 173);

@@ -69,7 +69,7 @@ export function Overview({ site, view, change, tick, className }: Props) {
             </p>
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 pt-5 sm:px-6">
                 <div aria-hidden>
-                    <p className="text-muted-foreground text-sm">{name(metric)}</p>
+                    <p className="text-base">{name(metric)}</p>
                     {values || totals.error ? (
                         <p className="text-5xl leading-tight font-semibold tracking-tight sm:text-6xl">
                             {formatMetric(metric, values?.[metrics.indexOf(metric)])}
@@ -137,12 +137,14 @@ export function Overview({ site, view, change, tick, className }: Props) {
                                 'before:bg-chart before:absolute before:inset-x-4 before:-top-px before:h-[3px] sm:before:inset-x-6',
                         )}
                     >
-                        <span className="text-muted-foreground block truncate text-xs">{name(key)}</span>
+                        <span className="text-muted-foreground block truncate text-sm">{name(key)}</span>
                         <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
                             {values || totals.error ? (
-                                <span className="text-lg font-semibold">{formatMetric(key, values?.[index])}</span>
+                                <span className="text-2xl font-semibold tracking-tight">
+                                    {formatMetric(key, values?.[index])}
+                                </span>
                             ) : (
-                                <Skeleton className="my-1 h-5 w-14" />
+                                <Skeleton className="my-1 h-6 w-16" />
                             )}
                             <Change
                                 metric={key}
@@ -186,7 +188,7 @@ function Legend({ report }: { report: Report | null }) {
             )}
             {before && (
                 <li className="flex items-center gap-2">
-                    <i className="bg-foreground h-0.5 w-3" aria-hidden /> {before}
+                    <i className="bg-before size-2.5 rounded-[2px]" aria-hidden /> {before}
                 </li>
             )}
         </ul>

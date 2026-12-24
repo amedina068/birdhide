@@ -89,22 +89,21 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                 )}
             </div>
             {has_data ? (
-                <div className="grid gap-x-10 gap-y-12 lg:grid-cols-12">
-                    <Overview className="lg:col-span-12" {...panel} />
-                    <SourcesPanel className="lg:col-span-5" hasSearches={has_searches} {...panel} />
+                <div className="grid gap-x-10 gap-y-12 md:grid-cols-2 xl:grid-cols-6">
+                    <Overview className="md:col-span-2 xl:col-span-6" {...panel} />
+                    <SourcesPanel className="xl:col-span-2" hasSearches={has_searches} {...panel} />
                     <DimensionPanel
-                        className="lg:col-span-7"
+                        className="xl:col-span-2"
                         title="Pages"
                         tabs={[
-                            ['event:page', 'Top pages'],
-                            ['visit:entry_page', 'Entry pages'],
-                            ['visit:exit_page', 'Exit pages'],
+                            ['event:page', 'Top'],
+                            ['visit:entry_page', 'Entry'],
+                            ['visit:exit_page', 'Exit'],
                         ]}
                         {...panel}
                     />
-                    <GoalsPanel className="lg:col-span-12" funnels={funnels} canEdit={can_edit} {...panel} />
                     <DimensionPanel
-                        className="lg:col-span-7"
+                        className="xl:col-span-2"
                         title="Locations"
                         tabs={[
                             ['visit:country', 'Countries'],
@@ -113,7 +112,13 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                         ]}
                         {...panel}
                     />
-                    <DevicesPanel className="lg:col-span-5" {...panel} />
+                    <DevicesPanel className="xl:col-span-2" {...panel} />
+                    <GoalsPanel
+                        className="md:col-span-2 xl:col-span-4"
+                        funnels={funnels}
+                        canEdit={can_edit}
+                        {...panel}
+                    />
                 </div>
             ) : (
                 <Welcome domain={site.domain} host={app_url.replace(/\/$/, '')} canEdit={can_edit} />
@@ -134,7 +139,7 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
                         Reports
                     </h2>
                     <ul className="grid gap-0.5">
-                        {['Overview', 'Sources', 'Pages', 'Goals', 'Locations', 'Devices'].map((title) => (
+                        {['Overview', 'Sources', 'Pages', 'Locations', 'Devices', 'Goals'].map((title) => (
                             <RailLink key={title} href={`#${title.toLowerCase()}`}>
                                 {title}
                             </RailLink>

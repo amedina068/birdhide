@@ -336,13 +336,13 @@ async fn passes(site: &Site, query: &Query) -> laravel::Result<Vec<Pass>> {
 
 /// Add the dimension columns. A page goal is a constant, because the statement reads only one of them.
 fn select_dimensions(sql: &mut Sql, query: &Query, source: Source, pass: &Pass) {
-    for dimension in &query.dimensions {
+    for (index, dimension) in query.dimensions.iter().enumerate() {
         sql.push("CAST(");
         match (dimension, pass) {
             (Dimension::Goal, Pass::Page(name)) => sql.text(name),
             _ => sql.dimension(dimension, source, &query.range),
         };
-        sql.push(" AS TEXT), ");
+        sql.push(&format!(" AS TEXT) AS d{}, ", index + 1));
     }
 }
 
@@ -354,15 +354,27 @@ fn group_by(sql: &mut Sql, count: usize) {
 }
 
 async fn read_visits(site: &Site, query: &Query, primary: bool) -> laravel::Result<Groups> {
+    let count = query.dimensions.len();
     let mut sql = Sql::default();
+    // The visitor hash changes each UTC day, so a visitor never counts in two days. A count for each day
+    // and a sum give the same number as one large DISTINCT, and SQLite does this many times faster.
+    if primary {
+        sql.push("SELECT ")
+            .push(&(1..=count).map(|index| format!("d{index}, ")).collect::<String>());
+        sql.push(
+            "SUM(visitors), SUM(visits), SUM(pageviews), SUM(events),
+             SUM(visits), SUM(pageviews), SUM(bounces), SUM(duration), 0, 0, 0, 0 FROM (",
+        );
+    }
     sql.push("SELECT ");
     select_dimensions(&mut sql, query, Source::Visits, &Pass::All);
     sql.push(if primary {
-        "COUNT(DISTINCT v.visitor), COUNT(*), SUM(v.pageviews), SUM(v.events), "
+        "COUNT(DISTINCT v.visitor) AS visitors, COUNT(*) AS visits, SUM(v.pageviews) AS pageviews,
+         SUM(v.events) AS events, SUM(v.bounce) AS bounces, SUM(v.duration) AS duration"
     } else {
-        "0, 0, 0, 0, "
+        "0, 0, 0, 0, COUNT(*), SUM(v.pageviews), SUM(v.bounce), SUM(v.duration), 0, 0, 0, 0"
     });
-    sql.push("COUNT(*), SUM(v.pageviews), SUM(v.bounce), SUM(v.duration), 0, 0, 0, 0 FROM visits v WHERE v.site_id = ")
+    sql.push(" FROM visits v WHERE v.site_id = ")
         .int(site.id)
         .push(" AND v.started_at >= ")
         .int(query.range.start)
@@ -380,7 +392,11 @@ async fn read_visits(site: &Site, query: &Query, primary: bool) -> laravel::Resu
             sql.push(" AND ").filters(&query.filters, Source::Visits, &query.range);
         }
     }
-    group_by(&mut sql, query.dimensions.len());
+    if primary {
+        let days = (1..=count).map(|index| format!("{index}, ")).collect::<String>();
+        sql.push(" GROUP BY ").push(&days).push("v.started_at / 86400)");
+    }
+    group_by(&mut sql, count);
 
     groups(sql, query).await
 }

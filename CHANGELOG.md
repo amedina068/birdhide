@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+### Added
+
+- A benchmark for the CPU, the memory and the disk. See [docs/benchmarks.md](docs/benchmarks.md).
+
+### Changed
+
+- The dashboard has a new design. A side bar has the reports and the sites. The chart shows columns, with the comparison period behind them.
+- The dashboard uses the font Instrument Sans. The server has the font, so the browser sends no request to a third party.
+- The reports count the visitors of each UTC day separately. The numbers are the same, and the reports of large sites are faster.
+
 ## [0.1.0] - 2026-12-24
 
 The first version.
@@ -27,5 +39,6 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/birdhide/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/amedina068/birdhide/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/amedina068/birdhide/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/amedina068/birdhide/releases/tag/v0.1.0

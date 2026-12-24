@@ -33,11 +33,7 @@ function PanelFrame({ title, tabs, active, onChange, className, children }: Pane
                 <h2 id={`${title}-title`} className="text-xl font-semibold tracking-tight">
                     {title}
                 </h2>
-                <div
-                    className="flex flex-wrap items-center gap-0.5 sm:gap-1"
-                    role="group"
-                    aria-label={`List of ${title}`}
-                >
+                <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label={`List of ${title}`}>
                     {tabs.map(([key, label]) => (
                         <button
                             key={key}
@@ -45,9 +41,9 @@ function PanelFrame({ title, tabs, active, onChange, className, children }: Pane
                             aria-pressed={key === active}
                             onClick={() => onChange(key)}
                             className={cn(
-                                'focus-visible:ring-ring rounded-full px-2 py-1 text-sm sm:px-2.5 outline-hidden focus-visible:ring-2 pointer-coarse:min-h-11',
+                                'focus-visible:ring-ring rounded-full px-2 py-1 text-sm outline-hidden focus-visible:ring-2 pointer-coarse:min-h-11',
                                 key === active
-                                    ? 'bg-foreground text-background font-medium'
+                                    ? 'bg-secondary font-medium'
                                     : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                             )}
                         >

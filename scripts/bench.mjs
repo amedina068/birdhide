@@ -107,7 +107,8 @@ const PAGES = ['/', '/', '/pricing', '/docs', '/blog/a', '/blog/b', '/blog/c', '
 async function flood(duration) {
     const agent = new http.Agent({ keepAlive: true, maxSockets: 64 });
     const times = [];
-    let failed = 0;
+    const failures = {};
+    const fail = (reason) => (failures[reason] = (failures[reason] ?? 0) + 1);
     const end = performance.now() + duration * 1000;
 
     const send = () =>
@@ -131,13 +132,13 @@ async function flood(duration) {
                     answer.on('end', () => {
                         if (answer.statusCode === 202 && !answer.headers['x-birdhide-drop-reason'])
                             times.push(performance.now() - began);
-                        else failed++;
+                        else fail(answer.headers['x-birdhide-drop-reason'] ?? answer.statusCode);
                         resolve();
                     });
                 },
             );
-            request.on('error', () => {
-                failed++;
+            request.on('error', (error) => {
+                fail(error.code);
                 resolve();
             });
             request.end(body);
@@ -154,7 +155,7 @@ async function flood(duration) {
         p50_ms: at(times, 0.5),
         p95_ms: at(times, 0.95),
         p99_ms: at(times, 0.99),
-        failed,
+        failures,
     };
 }
 

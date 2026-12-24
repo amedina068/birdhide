@@ -77,7 +77,8 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
     const max = ticks[ticks.length - 1];
     const plot = Math.max(width - LEFT - RIGHT, 1);
     const band = plot / Math.max(labels.length, 1);
-    const bar = Math.max(Math.min(band * 0.72, 44), 1);
+    const back = Math.max(Math.min(band * 0.86, 56), 1);
+    const bar = previous.length > 0 ? back * 0.58 : Math.max(Math.min(band * 0.72, 44), 1);
     /** The middle of a column. */
     const x = (index: number) => LEFT + (index + 0.5) * band;
     const y = (value: number) => TOP + (1 - value / max) * (HEIGHT - TOP - BOTTOM);
@@ -165,6 +166,19 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                             </text>
                         ),
                 )}
+                {previous.map((value, index) =>
+                    value ? (
+                        <rect
+                            key={labels[index]}
+                            x={x(index) - back / 2}
+                            y={y(value)}
+                            width={back}
+                            height={y(0) - y(value)}
+                            rx={Math.min(back / 6, 3)}
+                            className="fill-before"
+                        />
+                    ) : null,
+                )}
                 {current.map((value, index) => {
                     if (value === null) return null;
                     const top = value ? Math.min(y(value), y(0) - 2) : y(0) - 1;
@@ -185,20 +199,6 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                         />
                     );
                 })}
-                {previous.map((value, index) =>
-                    value ? (
-                        // The dark edge keeps the mark clear on top of a column.
-                        <rect
-                            key={labels[index]}
-                            x={x(index) - Math.min(band * 0.46, 26)}
-                            y={y(value) - 1}
-                            width={Math.min(band * 0.92, 52)}
-                            height={2}
-                            strokeWidth={3}
-                            className="fill-foreground stroke-(--view) [paint-order:stroke]"
-                        />
-                    ) : null,
-                )}
             </svg>
             {active !== null && labels[active] && (
                 <div
@@ -222,7 +222,7 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                     {open && active === drawn - 1 && <span className="opacity-70">Not complete</span>}
                     {previous.length > 0 && previousLabels[active] && (
                         <span className="flex items-center gap-2 opacity-75">
-                            <i className="h-0.5 w-2 bg-current" aria-hidden />
+                            <i className="bg-before size-2 rounded-[2px]" aria-hidden />
                             {formatTime(previousLabels[active], unit, true)}
                             <span className="ml-auto pl-3 tabular-nums">
                                 {formatMetric(metric, previous[active], true)}
