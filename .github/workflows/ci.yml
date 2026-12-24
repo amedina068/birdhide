@@ -86,9 +86,12 @@ jobs:
               with:
                   context: .
                   load: true
-                  tags: birdhide:ci
+                  tags: plume:ci
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
 
             - name: Test the image and the install script
-              run: scripts/test-image.sh birdhide:ci
+              run: scripts/test-image.sh plume:ci
+
+            - name: Test the update from Birdhide 0.1.0
+              run: scripts/test-update.sh plume:ci

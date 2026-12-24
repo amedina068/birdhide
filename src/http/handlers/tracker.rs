@@ -5,7 +5,7 @@ use crate::models::Site;
 
 const SCRIPT: &str = include_str!("../../../resources/tracker/script.min.js");
 
-/// Serves `birdhide.js`, and each script name of Plausible: `plausible.js`, `script.<features>.js` and `pa-<id>.js`.
+/// Serves `plume.js`, its old name `birdhide.js`, and each script name of Plausible: `plausible.js`, `script.<features>.js` and `pa-<id>.js`.
 pub async fn show(Params(file): Params<String>) -> laravel::Result<Response> {
     let Some(name) = file.strip_suffix(".js") else {
         laravel::abort!(404);
@@ -24,7 +24,7 @@ pub async fn show(Params(file): Params<String>) -> laravel::Result<Response> {
             "formSubmissions": true,
             "taggedEvents": true,
         })
-    } else if name == "birdhide" {
+    } else if name == "plume" || name == "birdhide" {
         json!({ "outboundLinks": true, "fileDownloads": true, "taggedEvents": true })
     } else {
         let mut parts = name.split('.');

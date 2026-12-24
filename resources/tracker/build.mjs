@@ -8,4 +8,4 @@ const { code, errors } = minifySync('script.js', readFileSync(file('script.js'),
     mangle: true,
 });
 if (errors.length) throw new Error(JSON.stringify(errors));
-writeFileSync(file('script.min.js'), `/* Birdhide, MIT license */${code}\n`);
+writeFileSync(file('script.min.js'), `/* Plume, MIT license */${code}\n`);

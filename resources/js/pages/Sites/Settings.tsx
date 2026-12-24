@@ -98,7 +98,7 @@ export default function Settings({ site, goals, funnels, segments, app_url }: Pr
                             title="Script"
                             description="Put this tag in the <head> of each page. It uses no cookies and stores nothing in the browser."
                         >
-                            <CopyBox text={`<script defer src="${host}/js/birdhide.js"></script>`} />
+                            <CopyBox text={`<script defer src="${host}/js/plume.js"></script>`} />
                             <p className="text-muted-foreground text-sm">
                                 If the pages are on another domain, add <code>data-domain="{site.domain}"</code> to the
                                 tag.
@@ -222,7 +222,7 @@ export default function Settings({ site, goals, funnels, segments, app_url }: Pr
                     <Pane id="data" active={active}>
                         <Section
                             title="Import and export"
-                            description="An import adds old days only. It does not change the days that Birdhide measured itself."
+                            description="An import adds old days only. It does not change the days that Plume measured itself."
                         >
                             <Transfers url={url} />
                         </Section>
@@ -334,7 +334,7 @@ function SiteForm({ site, link, active, open }: SiteFormProps) {
                 </Section>
             </Pane>
             <Pane id="email" active={active}>
-                <Section title="Email and alerts" description="The addresses do not need an account in Birdhide.">
+                <Section title="Email and alerts" description="The addresses do not need an account in Plume.">
                     <Field
                         label="Send a weekly report to"
                         value={data.weekly_to}

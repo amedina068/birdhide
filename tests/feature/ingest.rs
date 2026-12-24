@@ -150,7 +150,7 @@ async fn it_drops_bots_and_unknown_sites(app: Application) -> laravel::Result<()
             .await
             .assert_accepted()
             .assert_header("x-plausible-dropped", "1")
-            .assert_header("x-birdhide-drop-reason", reason);
+            .assert_header("x-plume-drop-reason", reason);
     }
     app.post("/api/event")
         .header("user-agent", CHROME)

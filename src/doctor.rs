@@ -5,14 +5,14 @@ use std::time::{Duration, SystemTime};
 
 use laravel::db;
 
-use crate::config::birdhide::Birdhide;
+use crate::config::plume::Plume;
 use crate::ingest;
 use crate::models::{Site, User};
 
 pub enum Finding {
     Good(String),
     Warning(String),
-    /// A part of Birdhide does not operate.
+    /// A part of Plume does not operate.
     Problem(String),
 }
 
@@ -20,7 +20,7 @@ use Finding::{Good, Problem, Warning};
 
 pub async fn examine() -> laravel::Result<Vec<Finding>> {
     let config = laravel::config();
-    let birdhide = config.section::<Birdhide>();
+    let plume = config.section::<Plume>();
     let sites = Site::query().order_by(Site::domain.asc()).get().await?;
     let mut findings = vec![database().await?, address(config.app.url.as_ref())];
 
@@ -30,7 +30,7 @@ pub async fn examine() -> laravel::Result<Vec<Finding>> {
         Problem("The server has no user. Run `setup:url` and open the address.".to_owned())
     });
 
-    if let Some(path) = birdhide.geoip_db.as_deref().filter(|path| !path.is_empty()) {
+    if let Some(path) = plume.geoip_db.as_deref().filter(|path| !path.is_empty()) {
         findings.push(match ingest::geo::check(path) {
             Ok(()) => Good("The location database opens.".to_owned()),
             Err(error) => Problem(format!("The file of GEOIP_DB does not open: {error}.")),
@@ -50,7 +50,7 @@ pub async fn examine() -> laravel::Result<Vec<Finding>> {
         ));
     }
 
-    findings.push(match birdhide.backup_dir.as_deref() {
+    findings.push(match plume.backup_dir.as_deref() {
         Some(folder) if !folder.is_empty() => backups(Path::new(folder)),
         _ => Warning("BACKUP_DIR is not set. The server makes no daily backup.".to_owned()),
     });

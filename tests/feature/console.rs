@@ -39,7 +39,7 @@ async fn it_imports_a_plausible_export(app: Application) -> laravel::Result<()> 
         .view_from("/", "https://www.google.com/")
         .await;
 
-    let folder = std::env::temp_dir().join(format!("birdhide-{}", site.script_id));
+    let folder = std::env::temp_dir().join(format!("plume-{}", site.script_id));
     fs::create_dir_all(&folder)?;
     let files = [
         (
@@ -120,7 +120,7 @@ async fn the_demo_command_fills_a_site(app: Application) -> laravel::Result<()> 
 #[laravel::test]
 async fn the_server_keeps_seven_daily_backups(app: Application) -> laravel::Result<()> {
     Site::factory().create().await?;
-    let folder = std::env::temp_dir().join(format!("birdhide-test-{}", laravel::str::random(8)));
+    let folder = std::env::temp_dir().join(format!("plume-test-{}", laravel::str::random(8)));
     for _ in 0..9 {
         app::backup::run(&folder).await?;
         app::backup::run(&folder).await?;

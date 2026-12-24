@@ -36,7 +36,7 @@ export function Transfers({ url }: { url: string }) {
                             name="key"
                             type="file"
                             accept=".json"
-                            hint="Birdhide uses the key one time and does not store it."
+                            hint="Plume uses the key one time and does not store it."
                             required
                             error={errors.key}
                         />

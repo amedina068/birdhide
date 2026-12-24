@@ -67,7 +67,7 @@ The test sent events for 15 seconds, and one person opened the dashboard four ti
 
 ## Method
 
-[`scripts/bench.mjs`](../scripts/bench.mjs) starts the Docker image with limits for the CPU and the memory, and with no swap. The workflow [Benchmarks](../.github/workflows/bench.yml) runs the script on the standard runners of GitHub. These results are from the [run of 2026-12-24](https://github.com/amedina068/birdhide/actions/runs/51618034547).
+[`scripts/bench.mjs`](../scripts/bench.mjs) starts the Docker image with limits for the CPU and the memory, and with no swap. The workflow [Benchmarks](../.github/workflows/bench.yml) runs the script on the standard runners of GitHub. These results are from the [run of 2026-12-24](https://github.com/amedina068/plume-analytics/actions/runs/51618034547).
 
 - The visits are random. Each visit has two events and a different visitor.
 - The load generator runs on the same computer as the server, outside the limits.

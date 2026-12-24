@@ -98,7 +98,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     target="$(musl-target "$TARGETARCH")"; \
     touch src/main.rs src/lib.rs build.rs; \
     cargo zigbuild --release --locked --target "$target"; \
-    cp "target/$target/release/birdhide" /birdhide
+    cp "target/$target/release/plume" /plume
 
 ############################################
 # The image
@@ -108,22 +108,24 @@ FROM ${CADDY_IMAGE} AS caddy
 FROM ${RUNTIME_IMAGE} AS app
 
 RUN apk add --no-cache ca-certificates sqlite tzdata \
-    && adduser -D -u 1000 birdhide \
+    && adduser -D -u 1000 plume \
     && mkdir /data \
-    && chown birdhide:birdhide /data
+    && chown plume:plume /data
 
 WORKDIR /app
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
-COPY --from=binary /birdhide ./birdhide
+COPY --from=binary /plume ./plume
 COPY --from=assets /src/public/ ./public/
 COPY resources/views/ ./resources/views/
 COPY docker/Caddyfile /etc/caddy/Caddyfile
-COPY --chmod=755 docker/birdhide /usr/local/bin/birdhide
-RUN mkdir -p storage/app storage/logs && chown -R birdhide:birdhide storage
+COPY --chmod=755 docker/plume /usr/local/bin/plume
+# The command name of version 0.1.0.
+RUN ln -s plume /usr/local/bin/birdhide
+RUN mkdir -p storage/app storage/logs && chown -R plume:plume storage
 
-USER birdhide
+USER plume
 VOLUME /data
 EXPOSE 8080 80 443
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --start-interval=2s \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/up || exit 1
-CMD ["birdhide", "start"]
+CMD ["plume", "start"]

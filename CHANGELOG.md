@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Birdhide has a new name: Plume Analytics. The image is `ghcr.io/amedina068/plume-analytics`, and the command is `plume`. See [the update from version 0.1.0](README.md#update-from-birdhide-010).
+- The variables of `install.sh` start with `PLUME_`, and the header of a dropped event is `x-plume-drop-reason`.
 - The dashboard has a new design. A side bar has the reports and the sites. The chart shows columns, with the comparison period behind them.
 - The reports show the logos of the sources, the browsers and the systems. The server has the logo files.
 - The dashboard uses the font Instrument Sans. The server has the font, so the browser sends no request to a third party.
@@ -55,6 +57,6 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/birdhide/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/amedina068/birdhide/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/amedina068/birdhide/releases/tag/v0.1.0
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/amedina068/plume-analytics/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/amedina068/plume-analytics/releases/tag/v0.1.0

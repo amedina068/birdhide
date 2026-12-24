@@ -5,9 +5,11 @@ use std::path::Path;
 use laravel::config::database::ConnectionConfig;
 use laravel::db::{self, DatabaseManager};
 
-use crate::config::birdhide::Birdhide;
+use crate::config::plume::Plume;
 
-const PREFIX: &str = "birdhide-";
+const PREFIX: &str = "plume-";
+/// The copies of version 0.1.0. They sort before the new copies, so the server deletes them first.
+const OLD_PREFIX: &str = "birdhide-";
 /// The number of daily copies in the backup folder, if `BACKUP_KEEP` is not set.
 const KEEP: usize = 7;
 
@@ -35,7 +37,7 @@ pub async fn write(path: &Path) -> laravel::Result<()> {
 pub async fn run_due() -> laravel::Result<()> {
     let config = laravel::config();
     let Some(folder) = config
-        .section::<Birdhide>()
+        .section::<Plume>()
         .backup_dir
         .clone()
         .filter(|folder| !folder.is_empty())
@@ -66,15 +68,11 @@ pub async fn run(folder: &Path) -> laravel::Result<()> {
         .map(|entry| entry.path())
         .filter(|path| {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
-            name.starts_with(PREFIX) && name.ends_with(".sqlite")
+            (name.starts_with(PREFIX) || name.starts_with(OLD_PREFIX)) && name.ends_with(".sqlite")
         })
         .collect();
     copies.sort();
-    let keep = laravel::config()
-        .section::<Birdhide>()
-        .backup_keep
-        .unwrap_or(KEEP)
-        .max(1);
+    let keep = laravel::config().section::<Plume>().backup_keep.unwrap_or(KEEP).max(1);
     for old in copies.iter().rev().skip(keep) {
         std::fs::remove_file(old)?;
     }

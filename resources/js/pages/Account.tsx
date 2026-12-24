@@ -166,7 +166,7 @@ function SearchConsole({ account }: { account: Props['search'] }) {
                                 name="key"
                                 type="file"
                                 accept=".json"
-                                hint="Birdhide encrypts the key and only reads data with it."
+                                hint="Plume encrypts the key and only reads data with it."
                                 required
                                 error={errors.key}
                             />

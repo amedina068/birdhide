@@ -1,6 +1,6 @@
-# Contributing to Birdhide
+# Contributing to Plume
 
-Birdhide is small on purpose. Before you add a feature, open an issue and describe the problem.
+Plume is small on purpose. Before you add a feature, open an issue and describe the problem.
 
 ## Stack
 
@@ -45,7 +45,7 @@ If you change `resources/tracker/script.js`, commit the new `script.min.js`. `np
 
 - Keep the privacy rules of the README. A change must not add a cookie, a stored IP address or a request to a third party.
 - Keep the Plausible protocol. Sites use the old script tags.
-- Do not copy code from the Plausible server. Its license is AGPL, and Birdhide has the MIT license.
+- Do not copy code from the Plausible server. Its license is AGPL, and Plume has the MIT license.
 - Add a test for each change of the server.
 - Add a line to `CHANGELOG.md` for each change that a user can see.
 

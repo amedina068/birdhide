@@ -96,7 +96,7 @@ async fn an_export_moves_the_reports_to_another_site(app: Application) -> larave
         csv.contains("'=Signup"),
         "a spreadsheet must not run the name as a formula"
     );
-    upload(&app, &user, &new, "birdhide.csv", csv.as_bytes()).await?;
+    upload(&app, &user, &new, "plume.csv", csv.as_bytes()).await?;
 
     let reports = [
         (

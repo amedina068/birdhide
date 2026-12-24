@@ -301,27 +301,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "birdhide"
-version = "0.2.0"
-dependencies = [
- "aws-lc-rs",
- "base64",
- "csv",
- "laravel-rust",
- "maxminddb",
- "mimalloc",
- "serde",
- "serde_json",
- "sha2",
- "siphasher",
- "tokio",
- "tower-http 0.7.1",
- "tracing",
- "url",
- "zip",
-]
-
-[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2620,6 +2599,27 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "plume"
+version = "0.2.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64",
+ "csv",
+ "laravel-rust",
+ "maxminddb",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "siphasher",
+ "tokio",
+ "tower-http 0.7.1",
+ "tracing",
+ "url",
+ "zip",
+]
 
 [[package]]
 name = "pluralizer"

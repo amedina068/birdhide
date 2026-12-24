@@ -1,4 +1,4 @@
-/* Birdhide tracker. It speaks the event protocol of Plausible, so existing snippets and calls continue to work. */
+/* Plume tracker. It speaks the event protocol of Plausible, so existing snippets and calls continue to work. */
 (function (defaults) {
     'use strict';
 

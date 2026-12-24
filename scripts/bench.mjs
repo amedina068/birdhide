@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// Measures how much CPU, memory and disk Birdhide needs. It needs Node.js 22, Docker, sudo and the sqlite3 command.
+// Measures how much CPU, memory and disk Plume needs. It needs Node.js 22, Docker, sudo and the sqlite3 command.
 // Usage:
-//   scripts/bench.mjs ingest  [--image=birdhide:ci] [--limits=0.25/128m,1/512m] [--seconds=30]
-//   scripts/bench.mjs reports [--image=birdhide:ci] [--limits=1/512m] [--events=1000000,5000000]
+//   scripts/bench.mjs ingest  [--image=plume:ci] [--limits=0.25/128m,1/512m] [--seconds=30]
+//   scripts/bench.mjs reports [--image=plume:ci] [--limits=1/512m] [--events=1000000,5000000]
 // Each result is one JSON line. docs/benchmarks.md describes the method.
 import { execFileSync, spawnSync } from 'node:child_process';
 import http from 'node:http';
 
 const [mode, ...rest] = process.argv.slice(2);
 const options = Object.fromEntries(rest.map((text) => text.replace(/^--/, '').split('=')));
-const image = options.image ?? 'birdhide:ci';
+const image = options.image ?? 'plume:ci';
 const seconds = Number(options.seconds ?? 30);
 const limits = (options.limits ?? '1/512m').split(',').map((text) => text.split('/'));
 const port = Number(options.port ?? 18090);
 // The container and its volume have the same name. The script removes only these two.
-const name = `birdhide-bench-${process.pid}`;
+const name = `plume-bench-${process.pid}`;
 const DOMAIN = 'example.com';
 const YEAR = 365 * 86_400;
 
@@ -45,7 +45,7 @@ async function start([cpus, memory]) {
     );
     const began = performance.now();
     while (performance.now() - began < 60_000) {
-        const answer = await fetch(`http://localhost:${port}/js/birdhide.js`).catch(() => null);
+        const answer = await fetch(`http://localhost:${port}/js/plume.js`).catch(() => null);
         if (answer?.ok) return round(performance.now() - began);
         await sleep(50);
     }
@@ -58,7 +58,7 @@ function stop() {
 }
 
 const clean = () => spawnSync('docker', ['volume', 'rm', name], { stdio: 'ignore' });
-const database = () => `${run('docker', 'volume', 'inspect', '--format', '{{.Mountpoint}}', name)}/birdhide.sqlite`;
+const database = () => `${run('docker', 'volume', 'inspect', '--format', '{{.Mountpoint}}', name)}/plume.sqlite`;
 
 /** `used` is the memory of the programs. The page cache is not in it, because the system can take it back. */
 function usage() {
@@ -130,9 +130,9 @@ async function flood(duration) {
                 (answer) => {
                     answer.resume();
                     answer.on('end', () => {
-                        if (answer.statusCode === 202 && !answer.headers['x-birdhide-drop-reason'])
+                        if (answer.statusCode === 202 && !answer.headers['x-plume-drop-reason'])
                             times.push(performance.now() - began);
-                        else fail(answer.headers['x-birdhide-drop-reason'] ?? answer.statusCode);
+                        else fail(answer.headers['x-plume-drop-reason'] ?? answer.statusCode);
                         resolve();
                     });
                 },
@@ -234,7 +234,7 @@ async function dashboard(key, range) {
 async function ingest() {
     for (const limit of limits) {
         const start_ms = await start(limit);
-        inside('birdhide', 'site:add', DOMAIN);
+        inside('plume', 'site:add', DOMAIN);
         await sleep(5000);
         const idle_mb = round(usage().used);
         await flood(3);
@@ -247,13 +247,13 @@ async function ingest() {
 async function reports() {
     for (const events of (options.events ?? '1000000').split(',').map(Number)) {
         await start(['2', '1g']);
-        inside('birdhide', 'site:add', DOMAIN);
-        const key = inside('birdhide', 'key:create', 'bench').split('\n').pop();
+        inside('plume', 'site:add', DOMAIN);
+        const key = inside('plume', 'key:create', 'bench').split('\n').pop();
         stop();
         seed(events);
         await start(['2', '1g']);
         const began = performance.now();
-        inside('birdhide', 'totals:build');
+        inside('plume', 'totals:build');
         print({ mode: 'totals', events, seconds: round((performance.now() - began) / 1000) });
         stop();
         const disk_gb = round(Number(run('sudo', 'stat', '-c', '%s', database())) / 1e9, 2);

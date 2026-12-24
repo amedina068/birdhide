@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use laravel::prelude::*;
 use maxminddb::{Reader, geoip2};
 
-use crate::config::birdhide::Birdhide;
+use crate::config::plume::Plume;
 
 #[derive(Debug, Default)]
 pub struct Location {
@@ -42,7 +42,7 @@ pub fn check(path: &str) -> Result<(), String> {
 
 fn open() -> Option<Reader<Vec<u8>>> {
     let path = laravel::config()
-        .section::<Birdhide>()
+        .section::<Plume>()
         .geoip_db
         .clone()
         .filter(|path| !path.is_empty())?;

@@ -11,7 +11,7 @@ pub async fn create(name: &str) -> laravel::Result<String> {
             "A key with the name {name} exists. Use another name."
         )));
     }
-    let token = format!("bh_{}", laravel::str::random(40));
+    let token = format!("plume_{}", laravel::str::random(40));
     let hash = hash(&token);
     let now = laravel::now().timestamp().as_second();
 

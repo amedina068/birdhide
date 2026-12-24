@@ -188,11 +188,20 @@ async fn a_deleted_key_stops_working(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn the_server_compresses_its_answers(app: Application) -> laravel::Result<()> {
-    app.get("/js/birdhide.js")
+    app.get("/js/plume.js")
         .header("accept-encoding", "gzip")
         .await
         .assert_ok()
         .assert_header("content-encoding", "gzip");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_script_name_of_the_first_version_continues_to_work(app: Application) -> laravel::Result<()> {
+    let old = app.get("/js/birdhide.js").await.assert_ok().text();
+    let new = app.get("/js/plume.js").await.assert_ok().text();
+    assert_eq!(old, new);
 
     Ok(())
 }

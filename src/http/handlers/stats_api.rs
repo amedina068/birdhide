@@ -13,7 +13,7 @@ use crate::stats::{
 pub async fn missing() -> Response {
     error(
         StatusCode::NOT_FOUND,
-        "This endpoint does not exist. Birdhide has /api/event, /api/v2/query and /api/v1/stats/realtime/visitors.",
+        "This endpoint does not exist. Plume has /api/event, /api/v2/query and /api/v1/stats/realtime/visitors.",
     )
 }
 

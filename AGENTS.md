@@ -1,6 +1,6 @@
-# Birdhide
+# Plume
 
-Birdhide is a small self-hosted web analytics server. It is a Laravel for Rust application with an Inertia + React + shadcn/ui dashboard and one SQLite file.
+Plume is a small self-hosted web analytics server. It is a Laravel for Rust application with an Inertia + React + shadcn/ui dashboard and one SQLite file.
 
 ## Rules of This Project
 
@@ -18,7 +18,7 @@ Birdhide is a small self-hosted web analytics server. It is a Laravel for Rust a
 - `src/import/` and `src/export.rs` — Plausible files, Google Analytics 4, and the CSV export. `queue.rs` runs the imports in the background.
 - `src/http/handlers/mcp.rs` — The MCP server for AI agents. It only reads data.
 - `src/http/handlers/setup.rs` — The page that creates the first user.
-- `docker/birdhide` and `install.sh` — The start script of the image and the installer. `scripts/test-image.sh` tests both.
+- `docker/plume` and `install.sh` — The start script of the image and the installer. `scripts/test-image.sh` tests both.
 - `src/http/middleware/access.rs`, `people.rs`, `invitations.rs` — Roles and access. Put each new route in the correct group of `src/routes/web.rs`.
 - `src/search.rs` — The search terms of Google Search Console.
 - `src/alerts.rs`, `src/backup.rs`, `src/doctor.rs` — Traffic alerts, daily backups and the `doctor` command.

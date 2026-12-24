@@ -1,4 +1,4 @@
-//! Writes the reports of a site to one CSV file, as sums for each day. Birdhide can import the file again.
+//! Writes the reports of a site to one CSV file, as sums for each day. Plume can import the file again.
 //!
 //! The file has no visitor ids. For a full copy with each event, copy the SQLite file.
 

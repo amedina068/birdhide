@@ -152,7 +152,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             PRIMARY KEY (site_id, kind, day, value)
         ) WITHOUT ROWID;
 
-        -- Laravel writes the address and the user agent of each dashboard session. Birdhide stores no IP address.
+        -- Laravel writes the address and the user agent of each dashboard session. Plume stores no IP address.
         CREATE TRIGGER sessions_insert_private AFTER INSERT ON sessions BEGIN
             UPDATE sessions SET ip_address = NULL, user_agent = NULL WHERE id = NEW.id;
         END;

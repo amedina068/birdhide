@@ -1,6 +1,6 @@
 //! Reads the history of a Google Analytics 4 property with the Google Analytics Data API.
 //!
-//! The key of the service account signs one token request. Birdhide does not store the key.
+//! The key of the service account signs one token request. Plume does not store the key.
 
 use laravel::http::client;
 use laravel::time::ToSpan;

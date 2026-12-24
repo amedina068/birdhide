@@ -25,14 +25,14 @@ export function Welcome({ domain, host, canEdit }: Props) {
                     Put this tag in the <code>&lt;head&gt;</code> of each page of {domain}. Then publish the site.
                 </p>
             </div>
-            <CopyBox text={`<script defer src="${host}/js/birdhide.js"></script>`} />
+            <CopyBox text={`<script defer src="${host}/js/plume.js"></script>`} />
             <div className="bg-muted flex items-center gap-3 rounded-md px-4 py-3 text-sm" role="status">
                 <span className="relative flex size-2.5" aria-hidden>
                     <span className="bg-chart absolute inline-flex size-full animate-ping rounded-full opacity-60" />
                     <span className="bg-chart relative inline-flex size-2.5 rounded-full" />
                 </span>
                 <p>
-                    <strong className="font-medium">Birdhide waits for the first visit.</strong>{' '}
+                    <strong className="font-medium">Plume waits for the first visit.</strong>{' '}
                     <a
                         href={`https://${domain}`}
                         target="_blank"

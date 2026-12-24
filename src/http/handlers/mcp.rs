@@ -12,7 +12,7 @@ use crate::stats::{
 };
 
 const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const INSTRUCTIONS: &str = "Birdhide is a web analytics server. Call list-sites first. Then call query-stats with the \
+const INSTRUCTIONS: &str = "Plume is a web analytics server. Call list-sites first. Then call query-stats with the \
      domain of a site. All tools only read data.";
 
 pub async fn store(request: Request) -> laravel::Result<Response> {
@@ -36,7 +36,7 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
             json!({
                 "protocolVersion": VERSIONS.iter().find(|known| **known == version).unwrap_or(&VERSIONS[0]),
                 "capabilities": { "tools": { "listChanged": false } },
-                "serverInfo": { "name": "birdhide", "version": env!("CARGO_PKG_VERSION") },
+                "serverInfo": { "name": "plume", "version": env!("CARGO_PKG_VERSION") },
                 "instructions": INSTRUCTIONS,
             })
         }

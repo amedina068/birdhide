@@ -12,7 +12,7 @@ use serde_json::json;
 use tokio::sync::mpsc::Receiver;
 
 use super::{Batch, Rows, Summary, files, google};
-use crate::config::birdhide::Birdhide;
+use crate::config::plume::Plume;
 use crate::google::ServiceAccount;
 use crate::models::Site;
 use crate::models::site::new_script_id;
@@ -95,7 +95,7 @@ async fn update(id: i64, status: &str, progress: i64, message: &str) -> laravel:
 impl Import {
     fn path(&self) -> PathBuf {
         let config = laravel::config();
-        let folder = config.section::<Birdhide>().import_dir.as_deref();
+        let folder = config.section::<Plume>().import_dir.as_deref();
 
         Path::new(folder.filter(|folder| !folder.is_empty()).unwrap_or("storage/imports"))
             .join(format!("{}.upload", self.file))

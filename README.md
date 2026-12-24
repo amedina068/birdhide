@@ -1,15 +1,15 @@
 <h1>
   <img src="public/favicon.svg" alt="" height="36" align="top">
-  Birdhide
+  Plume Analytics
 </h1>
 
-[![CI](https://github.com/amedina068/birdhide/actions/workflows/ci.yml/badge.svg)](https://github.com/amedina068/birdhide/actions/workflows/ci.yml)
+[![CI](https://github.com/amedina068/plume-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/amedina068/plume-analytics/actions/workflows/ci.yml)
 
-Birdhide is a small, privacy-focused web analytics server. It replaces Plausible with one program and one SQLite file.
+Plume Analytics is a small, privacy-focused web analytics server. It replaces Plausible with one program and one SQLite file.
 
 ```sh
-docker run -d --name birdhide -p 127.0.0.1:8080:8080 -v birdhide:/data ghcr.io/amedina068/birdhide
-docker logs birdhide
+docker run -d --name plume -p 127.0.0.1:8080:8080 -v plume:/data ghcr.io/amedina068/plume-analytics
+docker logs plume
 # Setup: http://localhost:8080/setup?token=...
 ```
 
@@ -20,7 +20,7 @@ Open the setup URL and create your account. You need no `.env` file, no keys and
   <img src=".github/screenshots/dashboard-light.webp" alt="The dashboard with the visitors, the sources, the pages, the locations, the devices and the goals of a site">
 </picture>
 
-The screenshot shows the random data of `birdhide demo`.
+The screenshot shows the random data of `plume demo`.
 
 - It accepts the Plausible script tags, the events API and the Stats API v2.
 - It imports the history of Plausible and of Google Analytics 4.
@@ -30,7 +30,7 @@ The screenshot shows the random data of `birdhide demo`.
 ## Add the script to a site
 
 ```html
-<script defer src="https://stats.example.com/js/birdhide.js"></script>
+<script defer src="https://stats.example.com/js/plume.js"></script>
 ```
 
 This tag is the full installation. The script has a size of 2.4 KB with gzip. It counts page views, single-page navigation, outbound links, file downloads, scroll depth and time on page.
@@ -61,19 +61,19 @@ The script ignores `localhost` and automated browsers, so your own tests do not 
 <script defer data-domain="example.com" src="http://localhost:8080/js/script.local.js"></script>
 ```
 
-If an event does not show, open the network tab of the browser. The header `x-birdhide-drop-reason` of the answer tells you why.
+If an event does not show, open the network tab of the browser. The header `x-plume-drop-reason` of the answer tells you why.
 
 ## Install the server
 
 On a Linux server with Docker, point the domain to the server. Then run this command:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/amedina068/birdhide/main/install.sh | bash -s -- --domain=stats.example.com
+curl -fsSL https://raw.githubusercontent.com/amedina068/plume-analytics/main/install.sh | bash -s -- --domain=stats.example.com
 ```
 
-The script starts one container with automatic HTTPS and prints the setup URL. To update Birdhide, run the same command again. The volume `birdhide` keeps the data.
+The script starts one container with automatic HTTPS and prints the setup URL. To update Plume, run the same command again. The volume `plume` keeps the data.
 
-If another web server uses the ports 80 and 443, add `--proxy`. Birdhide then listens on `127.0.0.1:8080`. The web server must send the headers `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. For example, in Caddy:
+If another web server uses the ports 80 and 443, add `--proxy`. Plume then listens on `127.0.0.1:8080`. The web server must send the headers `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. For example, in Caddy:
 
 ```text
 stats.example.com {
@@ -82,6 +82,16 @@ stats.example.com {
 ```
 
 To let an AI agent do the install, give it [INSTALL.md](INSTALL.md). There is also a [compose.yml](compose.yml).
+
+### Update from Birdhide 0.1.0
+
+Version 0.1.0 had the name Birdhide. Run the new install command with the same options as before. The script finds the volume `birdhide` and keeps its data, its users and its API keys.
+
+If you use `docker run` or Compose, keep the old volume, for example `-v birdhide:/data`. Use the new image, and remove the old container first.
+
+The database file of an old volume keeps the name `birdhide.sqlite`. If you restore a backup in this volume, use this name.
+
+The script tag with `birdhide.js` and the command `birdhide` continue to work.
 
 ### Variables
 
@@ -96,11 +106,11 @@ To let an AI agent do the install, give it [INSTALL.md](INSTALL.md). There is al
 | `GEOIP_DB` | The path of a location database. See [Locations](#locations). |
 | `TRUSTED_PROXIES` | The proxies that can set `X-Forwarded-For`. By default, the private networks. |
 
-For `install.sh`, put them in a file and set `BIRDHIDE_ENV_FILE` to its path.
+For `install.sh`, put them in a file and set `PLUME_ENV_FILE` to its path.
 
 ### Commands
 
-Run a command in the container, for example `docker exec birdhide birdhide site:add example.com`.
+Run a command in the container, for example `docker exec plume plume site:add example.com`.
 
 | Command | Use |
 |---|---|
@@ -117,45 +127,45 @@ Run a command in the container, for example `docker exec birdhide birdhide site:
 
 ## Move from Plausible
 
-1. Add the site to Birdhide with the same domain.
+1. Add the site to Plume with the same domain.
 2. In Plausible, open **Site settings**, then **Imports & Exports**. Export the data.
-3. In Birdhide, open the settings of the site. Then import the ZIP file.
-4. Change the script tag to the tag of Birdhide.
+3. In Plume, open the settings of the site. Then import the ZIP file.
+4. Change the script tag to the tag of Plume.
 
-You can also keep the old tag and change only its host. Birdhide serves `plausible.js`, `script.*.js` and `pa-<id>.js`. For a `pa-<id>.js` tag, use the same ID when you add the site: `site:add example.com --script-id=<id>`. The tag of Birdhide also works for this site.
+You can also keep the old tag and change only its host. Plume serves `plausible.js`, `script.*.js` and `pa-<id>.js`. For a `pa-<id>.js` tag, use the same ID when you add the site: `site:add example.com --script-id=<id>`. The tag of Plume also works for this site.
 
 If a server sends events or reads reports, change the host of `/api/event` and `/api/v2/query`. For the reports, create an API key on the account page.
 
 The browser sends the file in small parts, and the server imports it in the background. The settings page shows the progress. If the server restarts during the import, the import continues.
 
-Import the history on the day that you change the tag. An import skips the first day that Birdhide measured, and all later days.
+Import the history on the day that you change the tag. An import skips the first day that Plume measured, and all later days.
 
 ## Move from Google Analytics 4
 
 1. In Google Cloud, enable the Google Analytics Data API.
 2. Create a service account. Then download its JSON key.
 3. In Google Analytics, give the email of the service account the role Viewer on the property.
-4. In Birdhide, open the settings of the site. Then enter the property ID and select the JSON key.
+4. In Plume, open the settings of the site. Then enter the property ID and select the JSON key.
 
-Birdhide reads the property one time, in the background. It does not store the key. If the server restarts during this import, start the import again.
+Plume reads the property one time, in the background. It does not store the key. If the server restarts during this import, start the import again.
 
 ## Import and export on the command line
 
-The commands read and write files in the container. Copy a file with `docker cp`, for example `docker cp export.zip birdhide:/data/`.
+The commands read and write files in the container. Copy a file with `docker cp`, for example `docker cp export.zip plume:/data/`.
 
 ```sh
-birdhide import:file example.com plausible-export.zip
-birdhide import:google example.com 123456789 key.json
-birdhide export example.com example.csv
+plume import:file example.com plausible-export.zip
+plume import:google example.com 123456789 key.json
+plume export example.com example.csv
 ```
 
-The export has the totals of each day for each report, with no visitor IDs. Another Birdhide can import this file. For a full copy with each event, make a [backup](#backups).
+The export has the totals of each day for each report, with no visitor IDs. Another Plume can import this file. For a full copy with each event, make a [backup](#backups).
 
 Imported data has only daily totals. As a result:
 
 - A filter shows imported data only if the query uses one dimension.
 - The sum of the visitors of many days counts a visitor one time for each day.
-- If two imports have the same day, Birdhide keeps the last one.
+- If two imports have the same day, Plume keeps the last one.
 - A Plausible import has countries, but no regions or cities.
 
 ## People and roles
@@ -177,37 +187,37 @@ The dashboard can show the search terms that people use in Google to find a site
 1. In Google Cloud, enable the Google Search Console API.
 2. Create a service account. Then download its JSON key.
 3. In Search Console, add the email of the service account as a user of each property.
-4. In Birdhide, open the account page. Then select the JSON key.
+4. In Plume, open the account page. Then select the JSON key.
 
-One key serves all sites. Birdhide encrypts the key and only reads data with it. It sends no visitor data to Google. The newest data of Google is two to three days old.
+One key serves all sites. Plume encrypts the key and only reads data with it. It sends no visitor data to Google. The newest data of Google is two to three days old.
 
 ## Backups
 
-The server writes a copy of the database to `/data/backups` each day and keeps seven copies. To make one now, run `birdhide backup /data/copy.sqlite`. A copy does not have the salts of the visitor IDs.
+The server writes a copy of the database to `/data/backups` each day and keeps seven copies. To make one now, run `plume backup /data/copy.sqlite`. A copy does not have the salts of the visitor IDs.
 
-Copy the backups to another computer. Also copy `/data/app.key`. Without this key, Birdhide cannot read the stored key of Search Console.
+Copy the backups to another computer. Also copy `/data/app.key`. Without this key, Plume cannot read the stored key of Search Console.
 
 To restore a backup in Docker:
 
 ```sh
-docker stop birdhide
-docker run --rm --volumes-from birdhide --entrypoint sh ghcr.io/amedina068/birdhide -c \
-  'cd /data && rm -f birdhide.sqlite-wal birdhide.sqlite-shm && cp backups/birdhide-2026-01-31.sqlite birdhide.sqlite'
-docker start birdhide
+docker stop plume
+docker run --rm --volumes-from plume --entrypoint sh ghcr.io/amedina068/plume-analytics -c \
+  'cd /data && rm -f plume.sqlite-wal plume.sqlite-shm && cp backups/plume-2026-01-31.sqlite plume.sqlite'
+docker start plume
 ```
 
 CAUTION: This command replaces the current database. If you need the current data, make a backup first.
 
 ## API
 
-Birdhide has the events API and the Stats API v2 of Plausible. Read [docs/api.md](docs/api.md).
+Plume has the events API and the Stats API v2 of Plausible. Read [docs/api.md](docs/api.md).
 
 ## AI agents
 
-Birdhide has an MCP server at `/mcp`. It can list the sites, count the current visitors, and read each report and the search terms of Google. It cannot change data. Create an API key on the account page, then connect the client:
+Plume has an MCP server at `/mcp`. It can list the sites, count the current visitors, and read each report and the search terms of Google. It cannot change data. Create an API key on the account page, then connect the client:
 
 ```sh
-claude mcp add --transport http birdhide https://stats.example.com/mcp --header "Authorization: Bearer bh_..."
+claude mcp add --transport http plume https://stats.example.com/mcp --header "Authorization: Bearer plume_..."
 ```
 
 ## Privacy
@@ -217,12 +227,12 @@ claude mcp add --transport http birdhide https://stats.example.com/mcp --header 
 - To limit the events of one address, the server counts them in memory for one minute.
 - The visitor ID also uses the domain and a random salt. The salt changes each day.
 - The server deletes a salt when it creates the salt of the second day after it. Then nobody can calculate the old IDs again.
-- As a result, Birdhide cannot follow a person across days or across sites.
+- As a result, Plume cannot follow a person across days or across sites.
 - The server stores only the path of a page. From the query string, it reads only the campaign tags.
 - The dashboard loads no fonts, scripts or images from another server.
 - All data stays in your SQLite file.
 
-Do not put personal data in a page path or in the properties of an event. Birdhide stores these values as they are.
+Do not put personal data in a page path or in the properties of an event. Plume stores these values as they are.
 
 This section describes the software. It is not legal advice.
 
@@ -240,16 +250,16 @@ This section describes the software. It is not legal advice.
 
 ## Locations
 
-If the server is behind Cloudflare, Birdhide reads the country from the `CF-IPCountry` header. For regions and cities, download a database in the MaxMind format, for example DB-IP City Lite. Then set `GEOIP_DB` to its path. In Docker, save the file as `/data/geoip.mmdb`.
+If the server is behind Cloudflare, Plume reads the country from the `CF-IPCountry` header. For regions and cities, download a database in the MaxMind format, for example DB-IP City Lite. Then set `GEOIP_DB` to its path. In Docker, save the file as `/data/geoip.mmdb`.
 
 ## Limits
 
-Birdhide does not have these functions of Plausible:
+Plume does not have these functions of Plausible:
 
 - Revenue goals
 - SMTP. The email reports need a Resend account.
 
-SQLite is a good fit for small and medium sites. For 80,000 events in one month, 1 CPU and 512 MB of memory are sufficient. A report that needs more than 30 seconds stops with an error. See [the server size](docs/benchmarks.md).
+SQLite is a good fit for small and medium sites. For 80,000 events in one month, 1 CPU and 512 MB of memory are sufficient. A report that needs more than 120 seconds stops with an error. See [the server size](docs/benchmarks.md).
 
 ## Development
 
@@ -259,8 +269,8 @@ cargo clippy --all-targets -- -D warnings
 npm run check
 ```
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) to run Birdhide on your computer. [ARCHITECTURE.md](ARCHITECTURE.md) describes the parts.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) to run Plume on your computer. [ARCHITECTURE.md](ARCHITECTURE.md) describes the parts.
 
 ## License
 
-MIT. Birdhide is not affiliated with Plausible Analytics or Google.
+MIT. Plume is not affiliated with Plausible Analytics or Google.

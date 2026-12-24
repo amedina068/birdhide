@@ -66,7 +66,7 @@ pub async fn is_open() -> laravel::Result<bool> {
 fn setup_token() -> Option<String> {
     let config = laravel::config();
     let key = config.app.key.as_deref().filter(|key| !key.is_empty())?;
-    let digest = Sha256::digest(format!("birdhide setup {key}"));
+    let digest = Sha256::digest(format!("plume setup {key}"));
 
     Some(digest.iter().take(20).map(|byte| format!("{byte:02x}")).collect())
 }

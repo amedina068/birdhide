@@ -4,7 +4,7 @@ use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 use tower_http::compression::CompressionLayer;
 
-use crate::config::birdhide::Birdhide;
+use crate::config::plume::Plume;
 use crate::http::middleware::{HandleInertiaRequests, cache_assets, private_pages};
 use crate::import::queue;
 use crate::models::User;
@@ -50,7 +50,7 @@ pub fn configure() -> ApplicationBuilder {
                 .when(|host| host.is_server());
         })
         .with_middleware(|middleware, config| {
-            middleware.trust_proxies(config.section::<Birdhide>().proxies());
+            middleware.trust_proxies(config.section::<Plume>().proxies());
             middleware.append(cache_assets);
             // Not each installation has Caddy or another proxy that compresses the files.
             middleware.append(layer(CompressionLayer::new()));

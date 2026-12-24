@@ -30,7 +30,7 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
         Outcome::Stored => response.into_response(),
         Outcome::Dropped(reason) => response
             .with_header("x-plausible-dropped", "1")
-            .with_header("x-birdhide-drop-reason", reason)
+            .with_header("x-plume-drop-reason", reason)
             .into_response(),
     })
 }

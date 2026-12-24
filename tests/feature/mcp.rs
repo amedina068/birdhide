@@ -61,7 +61,7 @@ async fn the_mcp_server_needs_an_api_key(app: Application) -> laravel::Result<()
 
     app.post("/mcp").json(&body).await.assert_unauthorized();
     app.post("/mcp")
-        .token("bh_wrong")
+        .token("plume_wrong")
         .json(&body)
         .await
         .assert_unauthorized();

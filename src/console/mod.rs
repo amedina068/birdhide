@@ -173,7 +173,7 @@ async fn add_site(
     let url = laravel::config().app.url.to_string();
     console.info(format!("Site {domain} added. Put this tag in the <head> of the site:"));
     console.line(format!(
-        "<script defer src=\"{}/js/birdhide.js\"></script>",
+        "<script defer src=\"{}/js/plume.js\"></script>",
         url.trim_end_matches('/')
     ));
 
@@ -193,7 +193,7 @@ async fn list_sites(console: &mut Console) -> laravel::Result<()> {
 /// Delete a site and all its data.
 #[command("site:delete")]
 async fn delete_site(
-    /// The domain of a site in Birdhide.
+    /// The domain of a site in Plume.
     domain: String,
     /// Do not ask for a confirmation.
     #[arg(long)]
@@ -237,10 +237,10 @@ async fn build_totals(console: &mut Console) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Import the ZIP file of a Plausible export, a folder with its CSV files, or the CSV file of a Birdhide export.
+/// Import the ZIP file of a Plausible export, a folder with its CSV files, or the CSV file of a Plume export.
 #[command("import:file")]
 async fn import_file(
-    /// The domain of a site in Birdhide.
+    /// The domain of a site in Plume.
     domain: String,
     /// The path of the ZIP file, the folder or the CSV file.
     path: PathBuf,
@@ -259,7 +259,7 @@ async fn import_file(
 /// Import the history of a Google Analytics 4 property.
 #[command("import:google")]
 async fn import_google(
-    /// The domain of a site in Birdhide.
+    /// The domain of a site in Plume.
     domain: String,
     /// The number of the property, for example 123456789.
     property: String,
@@ -281,7 +281,7 @@ async fn import_google(
 /// Write the daily sums of a site to a CSV file.
 #[command("export")]
 async fn export_site(
-    /// The domain of a site in Birdhide.
+    /// The domain of a site in Plume.
     domain: String,
     /// The path of the new CSV file.
     path: PathBuf,

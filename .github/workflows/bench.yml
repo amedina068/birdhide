@@ -1,4 +1,4 @@
-# Measures the CPU, the memory and the disk that Birdhide needs. Run it by hand.
+# Measures the CPU, the memory and the disk that Plume needs. Run it by hand.
 # docs/benchmarks.md has the method and the results.
 name: Benchmarks
 
@@ -35,12 +35,12 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - name: Get the image
               run: |
-                  if [ -n "$IMAGE" ]; then docker pull --quiet "$IMAGE"; else docker build --quiet --tag birdhide:ci .; fi
+                  if [ -n "$IMAGE" ]; then docker pull --quiet "$IMAGE"; else docker build --quiet --tag plume:ci .; fi
             - name: Measure
               run: |
                   lscpu | grep 'Model name'
                   read -ra args <<<"$ARGS"
-                  node scripts/bench.mjs "${args[@]}" --image="${IMAGE:-birdhide:ci}" | tee results.jsonl
+                  node scripts/bench.mjs "${args[@]}" --image="${IMAGE:-plume:ci}" | tee results.jsonl
                   { echo '```'; cat results.jsonl; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
               env:
                   ARGS: ${{ matrix.args }}

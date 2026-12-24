@@ -1,4 +1,4 @@
-//! Reads the ZIP file or the CSV files of a Plausible export, or the CSV file of a Birdhide export.
+//! Reads the ZIP file or the CSV files of a Plausible export, or the CSV file of a Plume export.
 //!
 //! Plausible exports one file for each report, with sums for each day. It does not export single visits. Regions and
 //! cities have only numeric or ISO codes in the export, so this import reads only countries.
@@ -53,7 +53,7 @@ pub fn read(path: &Path, name: &str, rows: &mut Rows) -> Result<(), String> {
     }
 
     if files == 0 {
-        return Err("Found no report. Use the ZIP file of Plausible or the CSV file of Birdhide.".to_owned());
+        return Err("Found no report. Use the ZIP file of Plausible or the CSV file of Plume.".to_owned());
     }
     rows.send_blocking()
 }

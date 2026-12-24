@@ -15,7 +15,7 @@ use crate::models::Site;
 pub async fn show(site: Site) -> Download {
     let today = laravel::now().timestamp().to_zoned_datetime(site.tz()).date();
 
-    Download::try_stream(format!("birdhide-{}-{today}.csv", site.domain), export::csv(site))
+    Download::try_stream(format!("plume-{}-{today}.csv", site.domain), export::csv(site))
 }
 
 /// The last imports, with their progress.

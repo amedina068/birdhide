@@ -1,17 +1,22 @@
 #!/bin/sh
-# Runs a Birdhide command in the container. `birdhide start` updates the database and starts the server.
+# Runs a Plume command in the container. `plume start` updates the database and starts the server.
 set -eu
 cd /app
 
 domain="${APP_DOMAIN:-}"
-export APP_NAME=Birdhide APP_ENV="${APP_ENV:-production}" APP_DEBUG="${APP_DEBUG:-false}"
+export APP_NAME=Plume APP_ENV="${APP_ENV:-production}" APP_DEBUG="${APP_DEBUG:-false}"
 export APP_URL="${APP_URL:-${domain:+https://$domain}}"
 export APP_URL="${APP_URL:-http://localhost:8080}"
 export SERVER_HOST=0.0.0.0 SERVER_PORT=8080 LOG_CHANNEL="${LOG_CHANNEL:-stderr}" LOG_LEVEL="${LOG_LEVEL:-warn}"
 export SESSION_DRIVER=database CACHE_STORE=memory DB_CONNECTION=sqlite
 export IMPORT_DIR="${IMPORT_DIR:-/data/imports}"
 export BACKUP_DIR="${BACKUP_DIR-/data/backups}"
-export DATABASE_URL="${DATABASE_URL:-sqlite:///data/birdhide.sqlite?mode=rwc&journal_mode=wal&synchronous=normal&busy_timeout=5000}"
+# Version 0.1.0 had the name Birdhide. Its volumes keep the name of the database file.
+database=/data/plume.sqlite
+if [ -f /data/birdhide.sqlite ]; then
+    database=/data/birdhide.sqlite
+fi
+export DATABASE_URL="${DATABASE_URL:-sqlite://$database?mode=rwc&journal_mode=wal&synchronous=normal&busy_timeout=5000}"
 if [ -z "${GEOIP_DB:-}" ] && [ -f /data/geoip.mmdb ]; then
     export GEOIP_DB=/data/geoip.mmdb
 fi
@@ -19,28 +24,28 @@ fi
 # The key encrypts the session cookies of the dashboard. Keep one key for the life of the volume.
 if [ -z "${APP_KEY:-}" ]; then
     if [ ! -s /data/app.key ]; then
-        (umask 077 && ./birdhide key:generate --show > /data/app.key)
+        (umask 077 && ./plume key:generate --show > /data/app.key)
     fi
     APP_KEY="$(cat /data/app.key)"
     export APP_KEY
 fi
 
 if [ "${1:-}" != start ]; then
-    exec ./birdhide "$@"
+    exec ./plume "$@"
 fi
 
-./birdhide migrate --force
-echo "Birdhide: $APP_URL"
-echo "Setup: $(./birdhide setup:url)"
+./plume migrate --force
+echo "Plume: $APP_URL"
+echo "Setup: $(./plume setup:url)"
 
 if [ -z "$domain" ]; then
-    exec ./birdhide
+    exec ./plume
 fi
 
 # Caddy gets the certificate of APP_DOMAIN. If one of the two processes stops, the container stops, and Docker
 # starts it again.
 export XDG_DATA_HOME=/data XDG_CONFIG_HOME=/data
-./birdhide &
+./plume &
 server=$!
 caddy run --config /etc/caddy/Caddyfile &
 proxy=$!

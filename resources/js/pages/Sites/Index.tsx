@@ -42,7 +42,7 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
                     <Globe className="text-muted-foreground size-8" aria-hidden />
                     <h2 className="font-medium">Add your first site</h2>
                     <p className="text-muted-foreground max-w-sm text-sm">
-                        Birdhide then gives you a script tag. The first page view shows in the dashboard at once.
+                        Plume then gives you a script tag. The first page view shows in the dashboard at once.
                     </p>
                     <AddSite />
                 </div>

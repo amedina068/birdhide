@@ -1,4 +1,4 @@
-# Birdhide architecture
+# Plume architecture
 
 One Rust process serves the script, the APIs, the dashboard and the MCP server. One SQLite file has all the data.
 
@@ -38,7 +38,7 @@ All text from a request goes into bound parameters.
 
 ## The script
 
-`resources/tracker/script.js` is the source. `npm run build:tracker` writes `script.min.js`, and the binary embeds it. The server replaces `__CONFIG__` for each script name, so one file serves `birdhide.js` and the names of Plausible.
+`resources/tracker/script.js` is the source. `npm run build:tracker` writes `script.min.js`, and the binary embeds it. The server replaces `__CONFIG__` for each script name, so one file serves `plume.js` and the names of Plausible.
 
 ## Access
 
@@ -48,7 +48,7 @@ A guest of a public site can also send queries. `src/stats/query.rs` limits the 
 
 ## Search terms
 
-`src/search.rs` asks Google Search Console when a person opens the list. The request has the dates and the page filter, and no visitor data. Birdhide does not store the answer.
+`src/search.rs` asks Google Search Console when a person opens the list. The request has the dates and the page filter, and no visitor data. Plume does not store the answer.
 
 ## Backups
 
@@ -56,12 +56,12 @@ A guest of a public site can also send queries. `src/stats/query.rs` limits the 
 
 ## Import and export
 
-An import writes sums into `imported`. It skips the first day that Birdhide measured and the later days, because two sources for one day count a visitor two times. For each day of the new import, the new rows replace the old rows.
+An import writes sums into `imported`. It skips the first day that Plume measured and the later days, because two sources for one day count a visitor two times. For each day of the new import, the new rows replace the old rows.
 
 The Google Analytics import signs one JWT with the key of the service account. The key stays in memory for one request.
 
 ## The container
 
-`docker/birdhide` is the start script. It creates the application key, runs the migrations and starts the server on port 8080. If `APP_DOMAIN` is set, it also starts Caddy on the ports 80 and 443.
+`docker/plume` is the start script. It creates the application key, runs the migrations and starts the server on port 8080. If `APP_DOMAIN` is set, it also starts Caddy on the ports 80 and 443.
 
 The volume `/data` has the database, the application key and the certificates.

@@ -199,7 +199,7 @@ async fn the_api_needs_a_key_and_a_valid_query(app: Application) -> laravel::Res
     let body = json!({ "site_id": site.domain, "metrics": ["visitors"], "date_range": "day" });
     app.post("/api/v2/query").json(&body).await.assert_unauthorized();
     app.post("/api/v2/query")
-        .token("bh_wrong")
+        .token("plume_wrong")
         .json(&body)
         .await
         .assert_unauthorized();

@@ -116,7 +116,7 @@ export function Imports({ url }: { url: string }) {
     return (
         <div className="grid gap-4">
             <form onSubmit={submit} className="grid gap-3">
-                <h3 className="font-medium">From Plausible, or from another Birdhide</h3>
+                <h3 className="font-medium">From Plausible, or from another Plume</h3>
                 <Field
                     label="Export file"
                     name="file"
