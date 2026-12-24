@@ -2,7 +2,6 @@ import { Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateRange, dimensionLabel, type View } from '@/lib/dashboard';
@@ -23,20 +22,19 @@ interface PanelFrameProps {
     children: ReactNode;
 }
 
-function PanelFrame({
-    title,
-    tabs,
-    active,
-    onChange,
-    className = 'min-h-72 sm:min-h-[430px]',
-    children,
-}: PanelFrameProps) {
+function PanelFrame({ title, tabs, active, onChange, className, children }: PanelFrameProps) {
     return (
-        <Card className={cn('gap-4 p-4', className)}>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <h2 className="text-sm font-semibold">{title}</h2>
+        <section
+            id={title.toLowerCase()}
+            aria-labelledby={`${title}-title`}
+            className={cn('border-foreground flex scroll-mt-20 flex-col gap-4 border-t-2 pt-3', className)}
+        >
+            <div className="grid gap-2">
+                <h2 id={`${title}-title`} className="text-xl font-semibold tracking-tight">
+                    {title}
+                </h2>
                 <div
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 pointer-coarse:gap-x-4"
+                    className="flex flex-wrap items-center gap-0.5 sm:gap-1"
                     role="group"
                     aria-label={`List of ${title}`}
                 >
@@ -47,8 +45,10 @@ function PanelFrame({
                             aria-pressed={key === active}
                             onClick={() => onChange(key)}
                             className={cn(
-                                'text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm py-1 text-xs font-medium outline-hidden focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:text-sm',
-                                key === active && 'text-primary underline decoration-2 underline-offset-4',
+                                'focus-visible:ring-ring rounded-full px-2 py-1 text-sm sm:px-2.5 outline-hidden focus-visible:ring-2 pointer-coarse:min-h-11',
+                                key === active
+                                    ? 'bg-foreground text-background font-medium'
+                                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                             )}
                         >
                             {label}
@@ -57,34 +57,40 @@ function PanelFrame({
                 </div>
             </div>
             {children}
-        </Card>
+        </section>
     );
 }
 
 interface DimensionPanelProps extends PanelProps {
     title: string;
     tabs: [string, string][];
+    className?: string;
 }
 
 /** One card with one list for each tab. */
-export function DimensionPanel({ title, tabs, ...props }: DimensionPanelProps) {
+export function DimensionPanel({ title, tabs, className, ...props }: DimensionPanelProps) {
     const [active, setActive] = useState(tabs[0][0]);
 
     return (
-        <PanelFrame title={title} tabs={tabs} active={active} onChange={setActive}>
+        <PanelFrame className={className} title={title} tabs={tabs} active={active} onChange={setActive}>
             <Breakdown key={active} {...props} dimension={active} />
         </PanelFrame>
     );
 }
 
 /** Search Console allows few requests, so the list of terms does not load again each minute. */
-export function SourcesPanel({ hasSearches, ...props }: PanelProps & { hasSearches: boolean }) {
+export function SourcesPanel({
+    hasSearches,
+    className,
+    ...props
+}: PanelProps & { hasSearches: boolean; className?: string }) {
     const [active, setActive] = useState('visit:source');
     const [utm, setUtm] = useState(UTM[0]);
     const dimension = active === 'utm' ? utm : active;
 
     return (
         <PanelFrame
+            className={className}
             title="Sources"
             tabs={[
                 ['visit:channel', 'Channels'],
@@ -113,13 +119,14 @@ export function SourcesPanel({ hasSearches, ...props }: PanelProps & { hasSearch
 }
 
 /** After a filter by one browser or system, the list shows its versions. */
-export function DevicesPanel(props: PanelProps) {
+export function DevicesPanel({ className, ...props }: PanelProps & { className?: string }) {
     const [active, setActive] = useState('visit:browser');
     const filtered = props.view.filters.some(([operator, dimension]) => operator === 'is' && dimension === active);
     const dimension = filtered && active !== 'visit:device' ? `${active}_version` : active;
 
     return (
         <PanelFrame
+            className={className}
             title="Devices"
             tabs={[
                 ['visit:browser', 'Browsers'],
@@ -165,10 +172,11 @@ function Choice({
 
 interface GoalsPanelProps extends PanelProps {
     canEdit: boolean;
+    className?: string;
     funnels: { id: number; name: string }[];
 }
 
-export function GoalsPanel({ funnels, ...props }: GoalsPanelProps) {
+export function GoalsPanel({ funnels, className, ...props }: GoalsPanelProps) {
     const [active, setActive] = useState('goals');
     const tabs: [string, string][] = [
         ['goals', 'Goals'],
@@ -177,7 +185,7 @@ export function GoalsPanel({ funnels, ...props }: GoalsPanelProps) {
     ];
 
     return (
-        <PanelFrame className="min-h-52" title="Goals" tabs={tabs} active={active} onChange={setActive}>
+        <PanelFrame className={className} title="Goals" tabs={tabs} active={active} onChange={setActive}>
             {active === 'goals' && (
                 <Breakdown {...props} dimension="event:goal" metrics={['visitors', 'conversion_rate', 'events']} />
             )}
@@ -288,8 +296,8 @@ function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
                                         </span>
                                     </span>
                                 </div>
-                                <div className="bg-muted h-6 rounded-sm">
-                                    <div className="bg-chart h-full rounded-sm" style={{ width: `${share}%` }} />
+                                <div className="bg-muted h-3 rounded-sm">
+                                    <div className="bg-bar h-full rounded-sm" style={{ width: `${share}%` }} />
                                 </div>
                                 {index > 0 && before > step.visitors && (
                                     <p className="text-muted-foreground mt-1 text-xs">

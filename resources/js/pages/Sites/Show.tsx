@@ -7,7 +7,7 @@ import { SiteMenu } from '@/components/dashboard/site-menu';
 import { FilterList, FilterMenu, PeriodMenu, SaveSegment, SegmentMenu } from '@/components/dashboard/toolbar';
 import { Welcome } from '@/components/dashboard/welcome';
 import { Button } from '@/components/ui/button';
-import AppLayout from '@/layouts/app-layout';
+import AppLayout, { RailLink } from '@/layouts/app-layout';
 import { type Segment, type Site, useView } from '@/lib/dashboard';
 
 interface Props {
@@ -40,9 +40,9 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
     }, [has_data, current]);
 
     return (
-        <AppLayout>
+        <AppLayout rail={<Rail domain={site.domain} sites={sites} hasData={has_data} />}>
             <Head title={site.domain} />
-            <div className="sticky-bar bg-background sticky top-0 z-20 -mx-4 mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:-mx-6 sm:px-6">
+            <div className="sticky-bar bg-background sticky top-0 z-20 -mx-4 mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                 <SiteMenu domain={site.domain} sites={sites} />
                 {has_data && current !== null && (
                     <button
@@ -51,7 +51,7 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                         className="text-muted-foreground hover:text-foreground flex items-center gap-2 rounded-sm text-sm pointer-coarse:min-h-11"
                     >
                         <i
-                            className={`size-2 rounded-full ${current ? 'bg-good' : 'bg-muted-foreground/50'}`}
+                            className={`size-2 rounded-full ${current ? 'bg-chart ring-chart/30 ring-4' : 'bg-muted-foreground/50'}`}
                             aria-hidden
                         />
                         {current} current {current === 1 ? 'visitor' : 'visitors'}
@@ -89,38 +89,75 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                 )}
             </div>
             {has_data ? (
-                <>
-                    <div className="grid gap-4">
-                        <Overview {...panel} />
-                        <div className="grid gap-4 md:grid-cols-2">
-                            <SourcesPanel hasSearches={has_searches} {...panel} />
-                            <DimensionPanel
-                                title="Pages"
-                                tabs={[
-                                    ['event:page', 'Top pages'],
-                                    ['visit:entry_page', 'Entry pages'],
-                                    ['visit:exit_page', 'Exit pages'],
-                                ]}
-                                {...panel}
-                            />
-                            <DimensionPanel
-                                title="Locations"
-                                tabs={[
-                                    ['visit:country', 'Countries'],
-                                    ['visit:region', 'Regions'],
-                                    ['visit:city', 'Cities'],
-                                ]}
-                                {...panel}
-                            />
-                            <DevicesPanel {...panel} />
-                        </div>
-                        <GoalsPanel funnels={funnels} canEdit={can_edit} {...panel} />
-                    </div>
-                </>
+                <div className="grid gap-x-10 gap-y-12 lg:grid-cols-12">
+                    <Overview className="lg:col-span-12" {...panel} />
+                    <SourcesPanel className="lg:col-span-5" hasSearches={has_searches} {...panel} />
+                    <DimensionPanel
+                        className="lg:col-span-7"
+                        title="Pages"
+                        tabs={[
+                            ['event:page', 'Top pages'],
+                            ['visit:entry_page', 'Entry pages'],
+                            ['visit:exit_page', 'Exit pages'],
+                        ]}
+                        {...panel}
+                    />
+                    <GoalsPanel className="lg:col-span-12" funnels={funnels} canEdit={can_edit} {...panel} />
+                    <DimensionPanel
+                        className="lg:col-span-7"
+                        title="Locations"
+                        tabs={[
+                            ['visit:country', 'Countries'],
+                            ['visit:region', 'Regions'],
+                            ['visit:city', 'Cities'],
+                        ]}
+                        {...panel}
+                    />
+                    <DevicesPanel className="lg:col-span-5" {...panel} />
+                </div>
             ) : (
                 <Welcome domain={site.domain} host={app_url.replace(/\/$/, '')} canEdit={can_edit} />
             )}
         </AppLayout>
+    );
+}
+
+/** The sections of the page and the other sites, in the side bar. */
+function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; hasData: boolean }) {
+    const heading = 'text-muted-foreground mb-1 px-2 text-xs';
+
+    return (
+        <div className="grid gap-6">
+            {hasData && (
+                <nav aria-labelledby="rail-reports">
+                    <h2 id="rail-reports" className={heading}>
+                        Reports
+                    </h2>
+                    <ul className="grid gap-0.5">
+                        {['Overview', 'Sources', 'Pages', 'Goals', 'Locations', 'Devices'].map((title) => (
+                            <RailLink key={title} href={`#${title.toLowerCase()}`}>
+                                {title}
+                            </RailLink>
+                        ))}
+                    </ul>
+                </nav>
+            )}
+            {sites.length > 0 && (
+                <nav aria-labelledby="rail-sites">
+                    <h2 id="rail-sites" className={heading}>
+                        Sites
+                    </h2>
+                    <ul className="grid gap-0.5">
+                        {sites.slice(0, 12).map((name) => (
+                            <RailLink key={name} href={`/sites/${name}`} current={name === domain}>
+                                <span className="truncate">{name}</span>
+                            </RailLink>
+                        ))}
+                        <RailLink href="/">All sites</RailLink>
+                    </ul>
+                </nav>
+            )}
+        </div>
     );
 }
 

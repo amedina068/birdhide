@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateRange, hasGoal, intervals, PERIODS, type Site, type View } from '@/lib/dashboard';
@@ -25,9 +24,10 @@ interface Props {
     view: View;
     change: (view: Partial<View>) => void;
     tick: number;
+    className?: string;
 }
 
-export function Overview({ site, view, change, tick }: Props) {
+export function Overview({ site, view, change, tick, className }: Props) {
     const metrics = headlineMetrics(view);
     const metric = metrics.includes(view.metric) ? view.metric : metrics[0];
     const units = intervals(view);
@@ -59,40 +59,26 @@ export function Overview({ site, view, change, tick }: Props) {
     );
 
     return (
-        <Card className="gap-0 overflow-hidden py-0">
+        <section
+            id="overview"
+            aria-label="Overview"
+            className={cn('view scroll-mt-20 overflow-hidden rounded-xl', className)}
+        >
             <p role="status" className="sr-only">
                 {news}
             </p>
-            <div
-                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
-                role="group"
-                aria-label="Metric of the chart"
-            >
-                {metrics.map((key, index) => (
-                    <button
-                        key={key}
-                        type="button"
-                        aria-pressed={key === metric}
-                        onClick={() => change({ metric: key })}
-                        className={cn(
-                            'hover:bg-accent/60 focus-visible:ring-ring border-b-2 border-transparent px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-inset',
-                            key === metric && 'border-chart',
-                        )}
-                    >
-                        <span className="text-muted-foreground block truncate text-xs">{name(key)}</span>
-                        {values || totals.error ? (
-                            <span className="mt-1 block text-xl font-semibold">
-                                {formatMetric(key, values?.[index])}
-                            </span>
-                        ) : (
-                            <Skeleton className="mt-1.5 mb-0.5 h-6 w-16" />
-                        )}
-                        <Change metric={key} now={values?.[index]} before={previous?.[index]} shown={!!comparison} />
-                    </button>
-                ))}
-            </div>
-            <div className="border-t p-4">
-                <div className="mb-2 flex min-h-8 items-center justify-between gap-4 pointer-coarse:min-h-11">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 pt-5 sm:px-6">
+                <div aria-hidden>
+                    <p className="text-muted-foreground text-sm">{name(metric)}</p>
+                    {values || totals.error ? (
+                        <p className="text-5xl leading-tight font-semibold tracking-tight sm:text-6xl">
+                            {formatMetric(metric, values?.[metrics.indexOf(metric)])}
+                        </p>
+                    ) : (
+                        <Skeleton className="my-2 h-12 w-40 sm:h-14" />
+                    )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
                     <Legend report={chart.data} />
                     {units.length > 1 && (
                         <Select value={unit} onValueChange={(interval) => change({ interval })}>
@@ -109,6 +95,8 @@ export function Overview({ site, view, change, tick }: Props) {
                         </Select>
                     )}
                 </div>
+            </div>
+            <div className="px-4 pt-4 pb-3 sm:px-6">
                 {error ? (
                     <Failure
                         className="h-[260px] content-center py-0"
@@ -132,7 +120,41 @@ export function Overview({ site, view, change, tick }: Props) {
                     <Skeleton className="h-[260px]" />
                 )}
             </div>
-        </Card>
+            <div
+                className="grid grid-cols-2 border-t sm:grid-cols-3 xl:grid-cols-6"
+                role="group"
+                aria-label="Metric of the chart"
+            >
+                {metrics.map((key, index) => (
+                    <button
+                        key={key}
+                        type="button"
+                        aria-pressed={key === metric}
+                        onClick={() => change({ metric: key })}
+                        className={cn(
+                            'hover:bg-accent focus-visible:ring-ring relative px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-inset sm:px-6',
+                            key === metric &&
+                                'before:bg-chart before:absolute before:inset-x-4 before:-top-px before:h-[3px] sm:before:inset-x-6',
+                        )}
+                    >
+                        <span className="text-muted-foreground block truncate text-xs">{name(key)}</span>
+                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                            {values || totals.error ? (
+                                <span className="text-lg font-semibold">{formatMetric(key, values?.[index])}</span>
+                            ) : (
+                                <Skeleton className="my-1 h-5 w-14" />
+                            )}
+                            <Change
+                                metric={key}
+                                now={values?.[index]}
+                                before={previous?.[index]}
+                                shown={!!comparison}
+                            />
+                        </span>
+                    </button>
+                ))}
+            </div>
+        </section>
     );
 }
 
@@ -159,12 +181,12 @@ function Legend({ report }: { report: Report | null }) {
         <ul className="text-muted-foreground flex flex-wrap gap-x-4 text-xs">
             {now && (
                 <li className="flex items-center gap-2">
-                    <i className="bg-chart h-0.5 w-4" aria-hidden /> {now}
+                    <i className="bg-chart size-2.5 rounded-[2px]" aria-hidden /> {now}
                 </li>
             )}
             {before && (
                 <li className="flex items-center gap-2">
-                    <i className="border-muted-foreground w-4 border-t-2 border-dashed" aria-hidden /> {before}
+                    <i className="bg-foreground h-0.5 w-3" aria-hidden /> {before}
                 </li>
             )}
         </ul>
@@ -179,8 +201,7 @@ interface ChangeProps {
 }
 
 function Change({ metric, now, before, shown }: ChangeProps) {
-    // The empty line keeps the height of the card.
-    if (!shown) return <span className="block h-4" />;
+    if (!shown) return null;
     if (typeof now !== 'number' || typeof before !== 'number' || before === 0) {
         return <span className="text-muted-foreground block text-xs">–</span>;
     }

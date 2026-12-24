@@ -46,24 +46,26 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
                     <AddSite />
                 </div>
             ) : (
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <ul className="grid gap-x-5 gap-y-6 sm:grid-cols-2 xl:grid-cols-3">
                     {sites.map((site) => (
                         <li key={site.domain}>
                             <Link
                                 href={`/sites/${site.domain}`}
-                                className="bg-card hover:border-ring block rounded-xl border p-4 transition-colors"
+                                className="group focus-visible:ring-ring block rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
                             >
-                                <div className="flex items-center gap-2">
+                                <div className="view rounded-xl px-4 pt-4 transition-transform group-hover:-translate-y-0.5">
+                                    <p className="text-muted-foreground text-sm">
+                                        <strong className="text-foreground mr-1.5 text-3xl font-semibold tracking-tight">
+                                            {formatMetric('visitors', site.visitors)}
+                                        </strong>
+                                        {site.visitors === 1 ? 'visitor' : 'visitors'} in 24 hours
+                                    </p>
+                                    <Columns values={site.hours} />
+                                </div>
+                                <div className="flex min-h-10 items-center gap-2 px-1 pt-1">
                                     <span className="min-w-0 flex-1 truncate font-medium">{site.domain}</span>
                                     {site.public && <Badge variant="secondary">Public</Badge>}
                                 </div>
-                                <Sparkline values={site.hours} />
-                                <p className="text-muted-foreground text-sm">
-                                    <strong className="text-foreground font-semibold tabular-nums">
-                                        {formatMetric('visitors', site.visitors)}
-                                    </strong>{' '}
-                                    {site.visitors === 1 ? 'visitor' : 'visitors'} in the last 24 hours
-                                </p>
                             </Link>
                         </li>
                     ))}
@@ -73,22 +75,20 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
     );
 }
 
-function Sparkline({ values }: { values: number[] }) {
+/** The visitors of each hour. */
+function Columns({ values }: { values: number[] }) {
     const max = Math.max(...values, 1);
-    const points = values.map((value, index) => `${(index / (values.length - 1)) * 100},${30 - (value / max) * 28}`);
 
     return (
-        <svg viewBox="0 0 100 31" preserveAspectRatio="none" className="my-3 h-12 w-full" aria-hidden>
-            <polygon points={`0,31 ${points.join(' ')} 100,31`} className="fill-chart/10" />
-            <polyline
-                points={points.join(' ')}
-                fill="none"
-                className="stroke-chart"
-                strokeWidth={1.5}
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-            />
-        </svg>
+        <div className="mt-4 flex h-20 items-end gap-0.5" aria-hidden>
+            {values.map((value, index) => (
+                <i
+                    key={index}
+                    className={`flex-1 rounded-t-[2px] ${value ? 'bg-chart' : 'bg-border'}`}
+                    style={{ height: value ? `${Math.max((value / max) * 100, 4)}%` : 1 }}
+                />
+            ))}
+        </div>
     );
 }
 

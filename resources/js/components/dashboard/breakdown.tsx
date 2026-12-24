@@ -83,7 +83,7 @@ export function Breakdown({
                 onSelect={source === 'query' ? select : undefined}
             />
             {(data.meta.total_rows ?? 0) > data.results.length && (
-                <Button variant="ghost" size="sm" className="mt-auto self-center" onClick={() => setOpen(true)}>
+                <Button variant="ghost" size="sm" className="mt-3 -ml-2.5 self-start" onClick={() => setOpen(true)}>
                     <Expand /> Show all {data.meta.total_rows}
                 </Button>
             )}
@@ -126,7 +126,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                             key={metric}
                             scope="col"
                             className={cn(
-                                'w-[4.25rem] pb-2 pl-2 align-bottom sm:w-24 text-right font-medium',
+                                'w-[4.25rem] pb-2 align-bottom sm:w-24 sm:pl-2 text-right font-medium',
                                 index > 1 && 'max-sm:hidden',
                             )}
                         >
@@ -147,11 +147,11 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                     const page = ['event:page', 'visit:entry_page', 'visit:exit_page'].includes(dimension);
                     return (
                         <Fragment key={value}>
-                            <tr className="group">
-                                <td className="py-0.5">
+                            <tr className="group border-b">
+                                <td>
                                     <div className="relative flex items-center">
                                         <span
-                                            className="bg-bar absolute inset-y-0 left-0 rounded-sm"
+                                            className="bg-bar absolute -bottom-px left-0 h-[3px]"
                                             style={{ width: `${((row.metrics[0] ?? 0) / max) * 100}%` }}
                                             aria-hidden
                                         />
@@ -160,7 +160,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                             title={name}
                                             disabled={!onSelect}
                                             onClick={() => onSelect?.(value)}
-                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 rounded-sm px-2 py-1.5 text-left outline-hidden focus-visible:ring-2 max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate pointer-coarse:min-h-11"
+                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 rounded-sm py-2 pr-2 text-left outline-hidden focus-visible:ring-2 max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate pointer-coarse:min-h-11"
                                         >
                                             {dimension === 'visit:country' && flag(value) && (
                                                 <span className="mr-2" aria-hidden>
@@ -197,7 +197,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                             </tr>
                             {rest.length > 0 && (
                                 <tr className="sm:hidden">
-                                    <td colSpan={3} className="text-muted-foreground px-2 pt-0.5 pb-3 text-xs">
+                                    <td colSpan={3} className="text-muted-foreground pt-1.5 pb-3 text-xs">
                                         {rest.join(' · ')}
                                     </td>
                                 </tr>

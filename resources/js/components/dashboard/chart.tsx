@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
 const HEIGHT = 260;
 const TOP = 12;
 const BOTTOM = 26;
-const LEFT = 44;
-const RIGHT = 8;
+const LEFT = 40;
+const RIGHT = 0;
 
 interface Props {
     report: Report;
@@ -76,18 +76,19 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
     const ticks = axis(metric, Math.max(...current.map((value) => value ?? 0), ...previous.map((value) => value ?? 0)));
     const max = ticks[ticks.length - 1];
     const plot = Math.max(width - LEFT - RIGHT, 1);
-    const x = (index: number) => LEFT + (labels.length > 1 ? (index / (labels.length - 1)) * plot : plot / 2);
+    const band = plot / Math.max(labels.length, 1);
+    const bar = Math.max(Math.min(band * 0.72, 44), 1);
+    /** The middle of a column. */
+    const x = (index: number) => LEFT + (index + 0.5) * band;
     const y = (value: number) => TOP + (1 - value / max) * (HEIGHT - TOP - BOTTOM);
-    const line = (values: (number | null)[]) =>
-        values.flatMap((value, index) => (value === null ? [] : [`${x(index)},${y(value)}`])).join(' ');
 
     const drawn = current.filter((value) => value !== null).length;
     const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(plot / 84))));
-    const open = drawn > 1 && isNow(labels[drawn - 1], unit, now);
+    const open = drawn > 0 && isNow(labels[drawn - 1], unit, now);
 
     function move(event: PointerEvent) {
         const left = event.clientX - (box.current?.getBoundingClientRect().left ?? 0) - LEFT;
-        const index = Math.round((left / plot) * (labels.length - 1)) || 0;
+        const index = Math.floor(left / band) || 0;
         setActive(Math.min(Math.max(index, 0), labels.length - 1));
     }
 
@@ -157,75 +158,52 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                                 key={label}
                                 x={x(index)}
                                 y={HEIGHT - 6}
-                                textAnchor={index === 0 ? 'start' : x(index) > width - 40 ? 'end' : 'middle'}
+                                textAnchor={x(index) > width - 30 ? 'end' : 'middle'}
                                 className="fill-muted-foreground text-[11px]"
                             >
                                 {formatTime(label, unit)}
                             </text>
                         ),
                 )}
-                {previous.length > 0 && (
-                    <polyline
-                        points={line(previous)}
-                        fill="none"
-                        className="stroke-muted-foreground/60"
-                        strokeWidth={1.5}
-                        strokeDasharray="4 4"
-                        strokeLinejoin="round"
-                    />
-                )}
-                {drawn > 1 && (
-                    <polygon
-                        points={`${x(0)},${y(0)} ${line(current)} ${x(drawn - 1)},${y(0)}`}
-                        className="fill-chart/10"
-                    />
-                )}
-                <polyline
-                    points={line(open ? current.slice(0, drawn - 1) : current)}
-                    fill="none"
-                    className="stroke-chart"
-                    strokeWidth={2}
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                />
-                {open && (
-                    <line
-                        x1={x(drawn - 2)}
-                        y1={y(current[drawn - 2] ?? 0)}
-                        x2={x(drawn - 1)}
-                        y2={y(current[drawn - 1] ?? 0)}
-                        className="stroke-chart"
-                        strokeWidth={2}
-                        strokeDasharray="2 5"
-                        strokeLinecap="round"
-                    />
-                )}
-                {drawn === 1 && <circle cx={x(0)} cy={y(current[0] ?? 0)} r={4} className="fill-chart" />}
-                {active !== null && (
-                    <>
-                        <line
-                            x1={x(active)}
-                            x2={x(active)}
-                            y1={TOP}
-                            y2={HEIGHT - BOTTOM}
-                            className="stroke-muted-foreground/50"
+                {current.map((value, index) => {
+                    if (value === null) return null;
+                    const top = value ? Math.min(y(value), y(0) - 2) : y(0) - 1;
+                    return (
+                        <rect
+                            key={labels[index]}
+                            x={x(index) - bar / 2}
+                            y={top}
+                            width={bar}
+                            height={y(0) - top}
+                            rx={Math.min(bar / 4, 3)}
+                            className={cn(
+                                value ? 'fill-chart' : 'fill-border',
+                                open && index === drawn - 1 && 'stroke-chart fill-chart/25',
+                                active !== null && active !== index && 'opacity-45',
+                            )}
+                            strokeDasharray="3 3"
                         />
-                        {current[active] !== null && current[active] !== undefined && (
-                            <circle
-                                cx={x(active)}
-                                cy={y(current[active])}
-                                r={4.5}
-                                strokeWidth={2}
-                                className="fill-chart stroke-card"
-                            />
-                        )}
-                    </>
+                    );
+                })}
+                {previous.map((value, index) =>
+                    value ? (
+                        // The dark edge keeps the mark clear on top of a column.
+                        <rect
+                            key={labels[index]}
+                            x={x(index) - Math.min(band * 0.46, 26)}
+                            y={y(value) - 1}
+                            width={Math.min(band * 0.92, 52)}
+                            height={2}
+                            strokeWidth={3}
+                            className="fill-foreground stroke-(--view) [paint-order:stroke]"
+                        />
+                    ) : null,
                 )}
             </svg>
             {active !== null && labels[active] && (
                 <div
                     role="status"
-                    className="bg-popover pointer-events-none absolute top-2 z-10 grid gap-1 rounded-md border px-3 py-2 text-xs whitespace-nowrap shadow-md"
+                    className="bg-popover text-popover-foreground pointer-events-none absolute top-2 z-10 grid gap-1 rounded-md border px-3 py-2 text-xs whitespace-nowrap shadow-md"
                     style={
                         width < 480
                             ? { left: '50%', transform: 'translateX(-50%)' }
@@ -235,16 +213,16 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                     }
                 >
                     <span className="flex items-center gap-2">
-                        <i className="bg-chart h-0.5 w-3" aria-hidden />
+                        <i className="bg-chart size-2 rounded-[2px]" aria-hidden />
                         {formatTime(labels[active], unit, true)}
                         <strong className="ml-auto pl-3 tabular-nums">
                             {formatMetric(metric, current[active], true)}
                         </strong>
                     </span>
-                    {open && active === drawn - 1 && <span className="text-muted-foreground">Not complete</span>}
+                    {open && active === drawn - 1 && <span className="opacity-70">Not complete</span>}
                     {previous.length > 0 && previousLabels[active] && (
-                        <span className="text-muted-foreground flex items-center gap-2">
-                            <i className="border-muted-foreground w-3 border-t border-dashed" aria-hidden />
+                        <span className="flex items-center gap-2 opacity-75">
+                            <i className="h-0.5 w-2 bg-current" aria-hidden />
                             {formatTime(previousLabels[active], unit, true)}
                             <span className="ml-auto pl-3 tabular-nums">
                                 {formatMetric(metric, previous[active], true)}

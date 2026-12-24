@@ -7,11 +7,21 @@
 @source not '../../storage';
 @source not '../../target';
 
-/* The theme follows the system. There is no font download, so no third party sees the readers of the dashboard. */
+/* The theme follows the system. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+/* The server has the font, so no third party sees the readers of the dashboard. */
+@font-face {
+    font-family: 'Instrument Sans';
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/instrument-sans.woff2') format('woff2');
+}
+
 @theme inline {
-    --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+    --font-sans:
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Noto Color Emoji';
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
@@ -41,50 +51,70 @@
 
 :root {
     color-scheme: light dark;
-    --radius: 0.625rem;
-    --background: oklch(0.984 0.003 180);
-    --foreground: oklch(0.21 0.015 195);
-    --card: oklch(1 0 0);
+    --radius: 0.5rem;
+    --background: oklch(0.965 0.008 165);
+    --foreground: oklch(0.22 0.025 175);
+    --card: oklch(0.988 0.004 165);
     --card-foreground: var(--foreground);
-    --popover: oklch(1 0 0);
+    --popover: oklch(0.995 0.002 165);
     --popover-foreground: var(--foreground);
-    --primary: oklch(0.47 0.09 186);
-    --primary-foreground: oklch(0.99 0.005 186);
-    --secondary: oklch(0.955 0.006 186);
+    --primary: oklch(0.38 0.065 172);
+    --primary-foreground: oklch(0.98 0.01 165);
+    --secondary: oklch(0.925 0.013 166);
     --secondary-foreground: var(--foreground);
-    --muted: oklch(0.955 0.006 186);
-    --muted-foreground: oklch(0.49 0.015 195);
-    --accent: oklch(0.955 0.006 186);
+    --muted: oklch(0.925 0.013 166);
+    --muted-foreground: oklch(0.46 0.022 172);
+    --accent: oklch(0.925 0.013 166);
     --accent-foreground: var(--foreground);
-    --destructive: oklch(0.55 0.21 27);
-    --border: oklch(0.905 0.008 190);
-    --input: oklch(0.86 0.01 190);
-    --ring: oklch(0.6 0.1 186);
-    --chart: oklch(0.52 0.095 186);
-    --bar: oklch(0.945 0.028 186);
-    --good: oklch(0.48 0.12 150);
+    --destructive: oklch(0.53 0.2 27);
+    --border: oklch(0.865 0.013 168);
+    --input: oklch(0.8 0.015 168);
+    --ring: oklch(0.55 0.09 172);
+    --chart: oklch(0.81 0.145 78);
+    --bar: oklch(0.5 0.085 172);
+    --good: oklch(0.46 0.11 155);
+    --view: oklch(0.255 0.036 173);
+    --view-edge: oklch(0.215 0.032 174);
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --background: oklch(0.17 0.01 195);
-        --foreground: oklch(0.95 0.005 190);
-        --card: oklch(0.21 0.012 195);
-        --popover: oklch(0.24 0.013 195);
-        --primary: oklch(0.78 0.11 184);
-        --primary-foreground: oklch(0.19 0.03 190);
-        --secondary: oklch(0.28 0.014 195);
-        --muted: oklch(0.27 0.013 195);
-        --muted-foreground: oklch(0.72 0.012 195);
-        --accent: oklch(0.29 0.015 195);
-        --destructive: oklch(0.7 0.18 25);
-        --border: oklch(0.3 0.013 195);
-        --input: oklch(0.36 0.015 195);
-        --ring: oklch(0.65 0.1 184);
-        --chart: oklch(0.74 0.11 184);
-        --bar: oklch(0.3 0.04 188);
-        --good: oklch(0.76 0.14 152);
+        --background: oklch(0.165 0.014 173);
+        --foreground: oklch(0.945 0.008 165);
+        --card: oklch(0.205 0.017 173);
+        --popover: oklch(0.24 0.02 173);
+        --primary: oklch(0.81 0.09 168);
+        --primary-foreground: oklch(0.2 0.03 173);
+        --secondary: oklch(0.275 0.02 173);
+        --muted: oklch(0.265 0.02 173);
+        --muted-foreground: oklch(0.72 0.02 168);
+        --accent: oklch(0.285 0.022 173);
+        --destructive: oklch(0.72 0.17 25);
+        --border: oklch(0.31 0.02 173);
+        --input: oklch(0.38 0.022 173);
+        --ring: oklch(0.68 0.09 170);
+        --bar: oklch(0.68 0.09 170);
+        --good: oklch(0.78 0.13 155);
+        --view: oklch(0.235 0.031 173);
+        --view-edge: oklch(0.205 0.027 174);
     }
+}
+
+/* The slot of the hide: a dark, wide view in both themes. It has its own colors for all that is inside. */
+.view {
+    --foreground: oklch(0.96 0.01 160);
+    --muted-foreground: oklch(0.76 0.025 165);
+    --popover: oklch(0.985 0.005 165);
+    --popover-foreground: oklch(0.22 0.025 175);
+    --border: oklch(0.36 0.034 172);
+    --input: oklch(0.42 0.034 172);
+    --accent: oklch(0.32 0.036 172);
+    --accent-foreground: var(--foreground);
+    --ring: var(--chart);
+    --good: oklch(0.83 0.13 155);
+    --destructive: oklch(0.78 0.13 28);
+    color: var(--foreground);
+    background: linear-gradient(var(--view-edge), var(--view) 65%);
 }
 
 @layer base {
@@ -123,14 +153,16 @@
 
 /* The first load shows the frame of the page until the JavaScript is ready. */
 #app:empty {
-    max-width: 72rem;
     min-height: 100vh;
-    margin-inline: auto;
-    background:
-        linear-gradient(var(--accent) 0 0) 1.5rem 1.25rem / 7rem 1.5rem,
-        linear-gradient(var(--accent) 0 0) 1.5rem 5.25rem / 11rem 1.75rem,
-        linear-gradient(var(--card) 0 0) 1.5rem 8rem / calc(100% - 3rem) 23rem;
-    background-repeat: no-repeat;
+    background: linear-gradient(var(--view) 0 0) 1rem 8rem / calc(100% - 2rem) 24rem no-repeat;
+}
+
+@media (width >= 64rem) {
+    #app:empty {
+        background:
+            linear-gradient(var(--border) 0 0) 15rem 0 / 1px 100% no-repeat,
+            linear-gradient(var(--view) 0 0) 17rem 5rem / calc(100% - 19rem) 27rem no-repeat;
+    }
 }
 
 /* The bar gets its line when the content moves under it. */
@@ -142,7 +174,7 @@
     .sticky-bar {
         animation: sticky-line linear both;
         animation-timeline: scroll();
-        animation-range: 56px 72px;
+        animation-range: 0 16px;
     }
 
     @keyframes sticky-line {
