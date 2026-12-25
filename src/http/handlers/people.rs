@@ -32,6 +32,9 @@ struct Invited {
     id: i64,
     email: String,
     role: String,
+    all_sites: bool,
+    /// A JSON list of IDs.
+    sites: String,
     expires_at: i64,
 }
 
@@ -57,10 +60,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
         .collect();
     let now = laravel::now().timestamp().as_second();
-    let invited: Vec<Invited> =
-        db::query!("SELECT id, email, role, expires_at FROM invitations WHERE expires_at > {now} ORDER BY email")
-            .select_as()
-            .await?;
+    let invited: Vec<Invited> = db::query!(
+        "SELECT id, email, role, all_sites, sites, expires_at FROM invitations WHERE expires_at > {now} ORDER BY email"
+    )
+    .select_as()
+    .await?;
 
     Ok(inertia::render(
         "People",
@@ -90,7 +94,15 @@ pub async fn store(
         invalid!(email => "You cannot invite yourself. Change your password on the account page.");
     }
     check_sites(input.role, input.all_sites, &input.sites).await?;
-    let link = invitations::invite(&input.email, input.role, input.all_sites, &input.sites).await?;
+    let link = match User::query().filter(User::email.eq(&input.email)).first().await? {
+        // The link of a person with an account sets a new password. It must not change the access silently.
+        Some(person) => {
+            inertia::flash("known", true)?;
+            let sites = person.site_ids().await?.unwrap_or_default();
+            invitations::invite(&person.email, person.role, person.all_sites, &sites).await?
+        }
+        None => invitations::invite(&input.email, input.role, input.all_sites, &input.sites).await?,
+    };
     inertia::flash("link", link)?;
 
     Ok(Redirect::back())

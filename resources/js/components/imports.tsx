@@ -128,7 +128,7 @@ export function Imports({ url }: { url: string }) {
                     required
                     error={error}
                 />
-                <Button type="submit" variant="secondary" pending={uploading} className="justify-self-start">
+                <Button type="submit" pending={uploading} className="justify-self-start">
                     {uploading ? 'Uploading…' : 'Import file'}
                 </Button>
                 {uploading && (

@@ -31,7 +31,7 @@ export function SiteMenu({ domain, sites }: { domain: string; sites: string[] })
                     ))}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                        <Link href="/">All sites</Link>
+                        <Link href="/">Sites</Link>
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>

@@ -21,6 +21,20 @@ export const METRICS: Record<string, string> = {
     position: 'Position',
 };
 
+/** What each headline number means, in plain words. */
+export const MEANINGS: Record<string, string> = {
+    visitors: 'Different people. A person counts one time each day.',
+    visits: 'Each time that a person comes. A visit ends after 30 minutes with no action.',
+    pageviews: 'Each time that a page opens.',
+    views_per_visit: 'The pages that a person opens in one visit, on average.',
+    bounce_rate: 'The visits with one page and no other action.',
+    visit_duration: 'The time from the first to the last action of a visit, on average.',
+    events: 'Each time that the goal happens. One person can count many times.',
+    conversion_rate: 'The visitors that reach the goal.',
+    scroll_depth: 'The part of the page that a person sees, on average.',
+    time_on_page: 'The time that a person looks at the page, on average.',
+};
+
 export function formatMetric(metric: string, value: number | null | undefined, exact = false) {
     if (value === null || value === undefined) return '–';
     switch (metric) {
@@ -75,6 +89,11 @@ export function formatTime(label: string, unit: string, long = false) {
 export function formatRange(from: string, to: string) {
     const format = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
     return format.formatRange(new Date(`${from.slice(0, 10)}T00:00:00Z`), new Date(`${to.slice(0, 10)}T00:00:00Z`));
+}
+
+/** The day of a moment of the server, in seconds. */
+export function formatDate(seconds: number) {
+    return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(seconds * 1000);
 }
 
 export function countryName(code: string) {

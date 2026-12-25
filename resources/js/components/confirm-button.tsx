@@ -45,6 +45,7 @@ export function ConfirmButton({ label = 'Delete', name, title, description, acti
                 ref={button}
                 variant="ghost"
                 size="sm"
+                className="text-destructive hover:text-destructive"
                 aria-label={`${label} ${name}`}
                 onClick={() => setOpen(true)}
             >

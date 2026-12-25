@@ -23,11 +23,13 @@ pub async fn edit(site: Site) -> laravel::Result<Page> {
         .order_by(Segment::name.asc())
         .get()
         .await?;
-    let app_url = laravel::config().app.url.to_string();
+    let config = laravel::config();
+    let app_url = config.app.url.to_string();
+    let sends_email = config.mail.default != "log";
 
     Ok(inertia::render(
         "Sites/Settings",
-        props! { site, goals, funnels, segments, app_url },
+        props! { site, goals, funnels, segments, app_url, sends_email },
     ))
 }
 

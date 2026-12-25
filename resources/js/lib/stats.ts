@@ -21,7 +21,7 @@ export interface Row {
 
 export interface Report {
     results: Row[];
-    meta: { time_labels?: string[]; total_rows?: number };
+    meta: { time_labels?: string[]; days?: [string, string]; total_rows?: number };
     comparison?: Report;
 }
 
@@ -74,11 +74,12 @@ export interface Result<T> {
  * the new query has other columns. Old values under new column names are wrong.
  */
 export function useReport<T = Report>(url: string, query: Query | null, tick = 0): Result<T> {
-    const [result, setResult] = useState<Omit<Result<T>, 'retry'> & { shape: string }>({
+    const [result, setResult] = useState<Omit<Result<T>, 'retry'> & { shape: string; key: string }>({
         data: null,
         error: null,
         loading: true,
         shape: '',
+        key: '',
     });
     const [tries, setTries] = useState(0);
     const retry = () => setTries((count) => count + 1);
@@ -90,22 +91,25 @@ export function useReport<T = Report>(url: string, query: Query | null, tick = 0
         const controller = new AbortController();
         const known = answers.get(url + key) as T | undefined;
         setResult((current) =>
-            known ? { data: known, error: null, loading: true, shape } : { ...current, loading: true },
+            known ? { data: known, error: null, loading: true, shape, key } : { ...current, loading: true },
         );
         fetchReport<T>(url, JSON.parse(key) as Query, controller.signal).then(
             (data) => {
                 remember(url + key, data);
-                setResult({ data, error: null, loading: false, shape });
+                setResult({ data, error: null, loading: false, shape, key });
             },
             (error: Error) => {
                 if (error.name === 'AbortError') return;
                 // Old numbers are better than no numbers. The bar tells the person that the connection stopped.
                 const data = (answers.get(url + key) as T | undefined) ?? null;
-                setResult({ data, error: data ? null : error.message, loading: false, shape });
+                setResult({ data, error: data ? null : error.message, loading: false, shape, key });
             },
         );
         return () => controller.abort();
     }, [url, key, shape, tick, tries]);
 
-    return result.shape === shape ? { ...result, retry } : { data: null, error: null, loading: true, retry };
+    // Until the effect starts, the result is the one of the previous query.
+    const loading = result.loading || (!!key && result.key !== key);
+
+    return result.shape === shape ? { ...result, loading, retry } : { data: null, error: null, loading: true, retry };
 }

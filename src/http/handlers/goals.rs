@@ -25,6 +25,8 @@ pub async fn store(site: Site, Valid(input): Valid<NewGoal>) -> laravel::Result<
     })
     .await?;
 
+    inertia::flash("toast", "Goal added.")?;
+
     Ok(Redirect::back())
 }
 

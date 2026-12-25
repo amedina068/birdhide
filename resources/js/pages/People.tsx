@@ -1,5 +1,5 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyBox } from '@/components/copy-box';
 import { Field } from '@/components/field';
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate } from '@/lib/format';
 
 const ROLES = {
     viewer: ['Viewer', 'Reads the reports.'],
@@ -30,6 +31,14 @@ interface Person extends Access {
     email: string;
 }
 
+interface Invited extends Omit<Access, 'sites'> {
+    id: number;
+    email: string;
+    /** A JSON list of IDs. */
+    sites: string;
+    expires_at: number;
+}
+
 interface SiteName {
     id: number;
     domain: string;
@@ -38,7 +47,7 @@ interface SiteName {
 interface Props {
     people: Person[];
     sites: SiteName[];
-    invited: { id: number; email: string; role: Role; expires_at: number }[];
+    invited: Invited[];
     me: number;
 }
 
@@ -49,10 +58,16 @@ function scope(person: Access, sites: SiteName[]) {
 }
 
 export default function People({ people, sites, invited, me }: Props) {
-    const { link } = usePage().flash;
+    const { link, known } = usePage().flash;
     const [edited, setEdited] = useState<Person | null>(null);
     const [deleted, setDeleted] = useState<Person | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const invitation = useRef<HTMLDivElement>(null);
+
+    // The form starts again after an invitation, so its button cannot keep the focus.
+    useEffect(() => {
+        if (link) invitation.current?.querySelector('button')?.focus();
+    }, [link]);
 
     return (
         <AppLayout>
@@ -90,6 +105,7 @@ export default function People({ people, sites, invited, me }: Props) {
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
+                                                className="text-destructive hover:text-destructive"
                                                 aria-label={`Delete ${person.email}`}
                                                 onClick={() => setDeleted(person)}
                                             >
@@ -108,40 +124,61 @@ export default function People({ people, sites, invited, me }: Props) {
                         <CardTitle>Invite a person</CardTitle>
                         <CardDescription>
                             You get a link to send. It works one time, for seven days. If the person has an account, the
-                            link sets a new password.
+                            link sets a new password and keeps the access.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="grid grid-cols-1 gap-5">
                         {typeof link === 'string' && (
-                            <div className="grid grid-cols-1 gap-2" role="status">
+                            <div ref={invitation} className="grid grid-cols-1 gap-2" role="status">
+                                {known === true && (
+                                    <p className="text-sm">
+                                        This person has an account. The link sets a new password, and the access stays
+                                        the same. To change the access, use the list of people.
+                                    </p>
+                                )}
                                 <p className="text-sm font-medium">Send this link now. You cannot see it again.</p>
                                 <CopyBox text={link} />
                             </div>
                         )}
                         {invited.length > 0 && (
-                            <ul className="divide-y rounded-md border">
-                                {invited.map((invitation) => (
-                                    <li
-                                        key={invitation.id}
-                                        className="flex flex-wrap items-center gap-x-3 px-3 py-2 text-sm"
-                                    >
-                                        <span className="min-w-40 flex-1 font-medium wrap-anywhere">
-                                            {invitation.email}
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            Until {new Date(invitation.expires_at * 1000).toLocaleDateString()}
-                                        </span>
-                                        <ConfirmButton
-                                            label="Cancel"
-                                            name={`the invitation of ${invitation.email}`}
-                                            title={`Cancel the invitation of ${invitation.email}?`}
-                                            description="The link stops at once. You can invite the person again."
-                                            action="Cancel the invitation"
-                                            url={`/people/invitations/${invitation.id}`}
-                                        />
-                                    </li>
-                                ))}
-                            </ul>
+                            <div className="grid gap-2">
+                                <h3 className="text-sm font-medium">Open invitations</h3>
+                                <ul aria-label="Open invitations" className="divide-y rounded-md border">
+                                    {invited.map((invitation) => (
+                                        <li
+                                            key={invitation.id}
+                                            className="flex flex-wrap items-center gap-x-3 px-3 py-2 text-sm"
+                                        >
+                                            <div className="min-w-48 flex-1">
+                                                <p className="flex items-center gap-2 font-medium">
+                                                    <span className="min-w-0 wrap-anywhere">{invitation.email}</span>
+                                                    <Badge variant="secondary">{ROLES[invitation.role][0]}</Badge>
+                                                </p>
+                                                <p className="text-muted-foreground break-words">
+                                                    {scope(
+                                                        {
+                                                            ...invitation,
+                                                            sites: JSON.parse(invitation.sites) as number[],
+                                                        },
+                                                        sites,
+                                                    )}
+                                                </p>
+                                            </div>
+                                            <span className="text-muted-foreground">
+                                                Until {formatDate(invitation.expires_at)}
+                                            </span>
+                                            <ConfirmButton
+                                                label="Cancel"
+                                                name={`the invitation of ${invitation.email}`}
+                                                title={`Cancel the invitation of ${invitation.email}?`}
+                                                description="The link stops at once. You can invite the person again."
+                                                action="Cancel the invitation"
+                                                url={`/people/invitations/${invitation.id}`}
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
                         )}
                         <AccessForm key={String(link)} sites={sites} />
                     </CardContent>

@@ -52,6 +52,7 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
                         <li key={site.domain}>
                             <Link
                                 href={`/sites/${site.domain}`}
+                                aria-label={`${site.domain}, ${formatMetric('visitors', site.visitors)} ${site.visitors === 1 ? 'visitor' : 'visitors'} in 24 hours${site.public ? ', public' : ''}`}
                                 className="group focus-visible:ring-ring bg-card hover:border-ring block overflow-hidden rounded-xl border shadow-xs outline-hidden focus-visible:ring-2"
                             >
                                 <div className="px-4 pt-4">

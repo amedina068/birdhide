@@ -29,6 +29,8 @@ pub async fn store(site: Site, Valid(input): Valid<NewFunnel>) -> laravel::Resul
     })
     .await?;
 
+    inertia::flash("toast", "Funnel added.")?;
+
     Ok(Redirect::back())
 }
 

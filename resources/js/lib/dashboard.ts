@@ -25,7 +25,7 @@ export const PERIODS: [string, string][] = [
     ['month', 'Month to date'],
     ['last_month', 'Last month'],
     ['year', 'Year to date'],
-    ['12mo', 'Last 12 months'],
+    ['12mo', 'Last 12 full months'],
     ['all', 'All time'],
 ];
 

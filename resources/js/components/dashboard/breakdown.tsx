@@ -112,6 +112,13 @@ interface RowsProps {
     onSelect?: (value: string) => void;
 }
 
+/** The short names for the narrow columns. */
+const HEADINGS: Record<string, string> = {
+    visitors: 'Visitors',
+    conversion_rate: 'Conversion',
+    group_conversion_rate: 'Conversion',
+};
+
 function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
     const max = Math.max(...rows.map((row) => row.metrics[0] ?? 0), 1);
 
@@ -128,10 +135,12 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                             scope="col"
                             className={cn(
                                 'w-16 pb-2 text-right align-bottom font-medium',
-                                index > 1 && 'w-24 max-sm:hidden',
+                                metric.endsWith('conversion_rate') && 'w-20',
+                                metric === 'events' && 'w-24',
+                                index > 1 && 'w-28 max-sm:hidden',
                             )}
                         >
-                            {metric === 'visitors' ? 'Visitors' : METRICS[metric]}
+                            {HEADINGS[metric] ?? METRICS[metric]}
                         </th>
                     ))}
                 </tr>

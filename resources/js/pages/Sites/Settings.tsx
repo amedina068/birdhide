@@ -1,9 +1,10 @@
 import { Form, Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Plus, X } from 'lucide-react';
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyBox } from '@/components/copy-box';
 import { Field, TimezoneField } from '@/components/field';
+import { FrameworkHelp } from '@/components/dashboard/welcome';
 import { Transfers } from '@/components/transfers';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,9 +36,11 @@ interface Props {
     funnels: { id: number; name: string; steps: string[] }[];
     segments: { id: number; name: string }[];
     app_url: string;
+    /** The server can send email. */
+    sends_email: boolean;
 }
 
-export default function Settings({ site, goals, funnels, segments, app_url }: Props) {
+export default function Settings({ site, goals, funnels, segments, app_url, sends_email }: Props) {
     const { admin } = usePage<{ admin: boolean }>().props;
     const url = `/sites/${site.domain}`;
     const host = app_url.replace(/\/$/, '');
@@ -98,13 +101,14 @@ export default function Settings({ site, goals, funnels, segments, app_url }: Pr
                             description="Put this tag in the <head> of each page. It uses no cookies and stores nothing in the browser."
                         >
                             <CopyBox text={`<script defer src="${host}/js/plume.js"></script>`} />
+                            <FrameworkHelp />
                             <p className="text-muted-foreground text-sm">
                                 If the pages are on another domain, add <code>data-site="{site.domain}"</code> to the
                                 tag.
                             </p>
                         </Section>
                     </Pane>
-                    <SiteForm site={site} link={host + url} active={active} open={open} />
+                    <SiteForm site={site} link={host + url} active={active} open={open} sendsEmail={sends_email} />
                     <Pane id="goals" active={active}>
                         <Section
                             title="Goals"
@@ -145,12 +149,7 @@ export default function Settings({ site, goals, funnels, segments, app_url }: Pr
                                             required
                                             error={errors.path}
                                         />
-                                        <Button
-                                            type="submit"
-                                            variant="secondary"
-                                            pending={processing}
-                                            className="sm:mt-5"
-                                        >
+                                        <Button type="submit" pending={processing} className="sm:mt-5">
                                             Add goal
                                         </Button>
                                     </div>
@@ -251,10 +250,11 @@ interface SiteFormProps {
     link: string;
     active: string;
     open: (pane: string) => void;
+    sendsEmail: boolean;
 }
 
 /** Two panes with one form, because one request saves all the settings of the site. */
-function SiteForm({ site, link, active, open }: SiteFormProps) {
+function SiteForm({ site, link, active, open, sendsEmail }: SiteFormProps) {
     const { data, setData, put, processing, errors, isDirty, setDefaults } = useForm({
         timezone: site.timezone,
         public: site.public,
@@ -335,6 +335,12 @@ function SiteForm({ site, link, active, open }: SiteFormProps) {
             </Pane>
             <Pane id="email" active={active}>
                 <Section title="Email and alerts" description="The addresses do not need an account in Plume.">
+                    {!sendsEmail && (
+                        <p role="note" className="bg-accent rounded-md px-3 py-2 text-sm">
+                            This server cannot send email yet, so no report and no alert goes out. The person who
+                            manages the server must set <code>MAIL_MAILER</code> and <code>RESEND_API_KEY</code>.
+                        </p>
+                    )}
                     <Field
                         label="Send a weekly report to"
                         value={data.weekly_to}
@@ -407,6 +413,16 @@ function Item({ name, detail, action }: { name: string; detail?: string; action:
 function FunnelForm({ url }: { url: string }) {
     const { data, setData, post, processing, errors, reset } = useForm({ name: '', steps: ['', ''] });
     const messages = errors as Record<string, string | undefined>;
+    const steps = useRef<HTMLFieldSetElement>(null);
+
+    /** The focus goes to the step before, because the button of the removed step does not exist. */
+    function remove(index: number) {
+        setData(
+            'steps',
+            data.steps.filter((_, at) => at !== index),
+        );
+        requestAnimationFrame(() => steps.current?.querySelectorAll('input')[Math.max(index - 1, 0)]?.focus());
+    }
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -422,7 +438,7 @@ function FunnelForm({ url }: { url: string }) {
                 required
                 error={errors.name}
             />
-            <fieldset className="grid gap-2">
+            <fieldset ref={steps} className="grid gap-2">
                 <legend className="mb-1.5 text-sm font-medium">Steps</legend>
                 <p className="text-muted-foreground mb-1 text-sm">
                     Write the name of a custom event, or a page: <code>Visit /pricing</code>.
@@ -450,12 +466,7 @@ function FunnelForm({ url }: { url: string }) {
                                 size="icon"
                                 className="mt-5"
                                 aria-label={`Remove step ${index + 1}`}
-                                onClick={() =>
-                                    setData(
-                                        'steps',
-                                        data.steps.filter((_, at) => at !== index),
-                                    )
-                                }
+                                onClick={() => remove(index)}
                             >
                                 <X />
                             </Button>
@@ -465,7 +476,7 @@ function FunnelForm({ url }: { url: string }) {
                 {messages.steps && <p className="text-destructive text-sm">{messages.steps}</p>}
             </fieldset>
             <div className="flex gap-2">
-                <Button type="submit" variant="secondary" pending={processing}>
+                <Button type="submit" pending={processing}>
                     Add funnel
                 </Button>
                 {data.steps.length < 8 && (

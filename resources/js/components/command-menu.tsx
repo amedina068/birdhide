@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { Command } from 'cmdk';
+import { Command, useCommandState } from 'cmdk';
 import { Calendar, Globe, Settings, Users } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -9,6 +9,17 @@ const item =
     'aria-selected:bg-accent flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 text-sm select-none [&_svg]:text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0';
 const group =
     '[&_[cmdk-group-heading]]:text-muted-foreground p-2 pb-0 last:pb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium';
+
+/** A screen reader says a text only if its live region was there before the text. */
+function NoResults() {
+    const empty = useCommandState((state) => state.search !== '' && state.filtered.count === 0);
+
+    return (
+        <p role="status" className="sr-only">
+            {empty && 'Nothing has this name.'}
+        </p>
+    );
+}
 
 /** Ctrl+K or Cmd+K opens this menu. It goes to each site, period and page from the keyboard. */
 export default function CommandMenu({ onClose }: { onClose: () => void }) {
@@ -61,6 +72,7 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
                         placeholder="Go to a site, a period or a page…"
                         className="placeholder:text-muted-foreground h-12 w-full border-b bg-transparent px-5 text-base outline-hidden sm:text-sm"
                     />
+                    <NoResults />
                     <Command.List className="max-h-[min(24rem,60vh)] overflow-y-auto">
                         <Command.Empty className="text-muted-foreground py-10 text-center text-sm">
                             Nothing has this name.
@@ -72,7 +84,7 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
                         )}
                         <Command.Group heading="Sites" className={group}>
                             {sites.map((domain) => link(`/sites/${domain}`, <Globe />, domain))}
-                            {link('/', <Globe />, 'All sites')}
+                            {link('/', <Globe />, 'Sites')}
                         </Command.Group>
                         <Command.Group heading="Pages" className={group}>
                             {/* The settings page has no `can_edit`, and only a person with this access can open it. */}

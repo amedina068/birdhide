@@ -42,6 +42,9 @@ pub struct Entry {
 pub struct Meta {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time_labels: Option<Vec<String>>,
+    /// The first and the last day of the report. A label of a month or a week has only its first day.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<[String; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_rows: Option<usize>,
 }
@@ -174,6 +177,10 @@ async fn execute(site: &Site, query: &Query) -> laravel::Result<Report> {
             time_labels: unit
                 .filter(|_| query.include.time_labels)
                 .map(|unit| query.range.labels(unit)),
+            days: query
+                .include
+                .time_labels
+                .then(|| [query.range.first.to_string(), query.range.last.to_string()]),
             total_rows,
         },
         comparison: None,

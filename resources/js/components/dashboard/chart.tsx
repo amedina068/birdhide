@@ -175,7 +175,7 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                             width={back}
                             height={y(0) - y(value)}
                             rx={Math.min(back / 6, 3)}
-                            className="fill-before"
+                            className="fill-before stroke-input"
                         />
                     ) : null,
                 )}

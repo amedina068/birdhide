@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Globe, LogOut, Search, Settings, Users } from 'lucide-react';
+import { ChevronsUpDown, CircleHelp, CircleUser, Globe, LogOut, Search, Settings, Users } from 'lucide-react';
 import { type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -102,7 +102,7 @@ export default function AppLayout({ children, rail }: { children: ReactNode; rai
                             </nav>
                         ))}
                 </div>
-                {user ? <UserMenu user={user} admin={admin} className="-mx-1 justify-start" /> : <LogIn />}
+                {user ? <UserMenu user={user} admin={admin} className="w-full justify-start border" /> : <LogIn />}
             </aside>
             <div className="mx-auto w-full max-w-[82rem] px-4 pb-16 sm:px-6 lg:px-8 lg:pt-1">
                 <header className="flex h-16 items-center justify-between lg:hidden">
@@ -157,7 +157,9 @@ function UserMenu({ user, admin, className }: { user: string; admin: boolean; cl
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className={className}>
+                    <CircleUser aria-hidden />
                     <span className="truncate">{user}</span>
+                    <ChevronsUpDown className="ml-auto" aria-hidden />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -173,6 +175,11 @@ function UserMenu({ user, admin, className }: { user: string; admin: boolean; cl
                         </Link>
                     </DropdownMenuItem>
                 )}
+                <DropdownMenuItem asChild>
+                    <a href="https://plume.amedina.me/docs" target="_blank" rel="noreferrer">
+                        <CircleHelp /> Help
+                    </a>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => router.post('/logout', {}, { onStart: endSession })}>
                     <LogOut /> Log out

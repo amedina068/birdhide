@@ -40,7 +40,7 @@ export function Transfers({ url }: { url: string }) {
                             required
                             error={errors.key}
                         />
-                        <Button type="submit" variant="secondary" pending={processing} className="justify-self-start">
+                        <Button type="submit" pending={processing} className="justify-self-start">
                             {processing ? 'Starting…' : 'Import from Google Analytics'}
                         </Button>
                     </div>
@@ -51,7 +51,7 @@ export function Transfers({ url }: { url: string }) {
                 <p className="text-muted-foreground text-sm">
                     The CSV file has the totals of each day, with no visitor IDs. You can import it again.
                 </p>
-                <Button variant="secondary" asChild className="justify-self-start">
+                <Button variant="outline" asChild className="justify-self-start">
                     <a href={`${url}/export`} download>
                         Download CSV
                     </a>

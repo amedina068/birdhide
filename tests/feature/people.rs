@@ -1,6 +1,7 @@
 use app::http::handlers::invitations;
 use app::models::user::Role;
 use app::models::{Site, User};
+use laravel::db;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -32,6 +33,17 @@ async fn an_invited_person_sees_only_the_selected_sites(app: Application) -> lar
         .await?
         .expect("a user");
     assert_eq!(ben.role, Role::Viewer);
+
+    // A second link sets a new password, and does not change the access.
+    let again = json!({ "email": ben.email, "role": "admin" });
+    app.post("/people")
+        .acting_as(&admin)
+        .json(again)
+        .await
+        .assert_redirect();
+    let role: Option<String> = db::query!("SELECT role FROM invitations").scalar().await?;
+    assert_eq!(role.as_deref(), Some("viewer"));
+
     let body = json!({ "metrics": ["visitors"], "period": "today" });
     app.get(format!("/sites/{}", mine.domain))
         .acting_as(&ben)

@@ -18,12 +18,20 @@ CAUTION: Change the script tags and the API clients when you install this versio
 - The automatic events are `Outbound link`, `File download` and `Form submission`. An import of Plausible gives them the same names.
 
 - The list of imports shows each import, and you can delete an import together with its data.
+- A link for a person with an account sets only a new password. It does not change the role or the sites.
+- The dashboard explains the selected number, and shows the time zone of the site.
+- The settings page tells when the server cannot send email.
+- The list of open invitations shows the role and the sites.
 - The commands `site:delete` with no confirmation and `export` to an existing file stop with an error.
 
 ### Fixed
 
 - After a logout, the Back button does not show private pages. This protection needs HTTPS or `localhost`.
 - On a phone, long names of sites, funnels and segments do not make the page wider. A tap on a row of a report filters the dashboard.
+- The chart shows the exact first and last day of the period. Before, a chart by month ended on the first day of the last month.
+- A screen reader hears the number of the selected period and filter. Before, it heard the previous number.
+- The keyboard focus stays in the form after you remove a funnel step or create an invitation.
+- The borders of the fields are easier to see.
 - A double click on a deletion does not end on an error page.
 - The settings page asks before you leave it with changes that you did not save.
 - A wrong period in the address shows the default period, not an empty page.

@@ -5,6 +5,7 @@ import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate } from '@/lib/format';
 
 interface Props {
     /** Only an administrator gets the keys and the connection. */
@@ -41,7 +42,7 @@ export default function Account({ keys, search }: Props) {
                                         <li key={key.name} className="flex items-center gap-3 px-3 py-2 text-sm">
                                             <span className="min-w-0 flex-1 truncate font-medium">{key.name}</span>
                                             <span className="text-muted-foreground">
-                                                {new Date(key.created_at * 1000).toLocaleDateString()}
+                                                Created {formatDate(key.created_at)}
                                             </span>
                                             <ConfirmButton
                                                 name={`the key ${key.name}`}
@@ -144,7 +145,7 @@ function SearchConsole({ account }: { account: Props['search'] }) {
                             Connected with <strong className="font-medium">{account.email}</strong>
                         </p>
                         <Button
-                            variant="secondary"
+                            variant="outline"
                             size="sm"
                             onClick={() => router.delete('/account/search-console', { preserveScroll: true })}
                         >
@@ -170,12 +171,7 @@ function SearchConsole({ account }: { account: Props['search'] }) {
                                 required
                                 error={errors.key}
                             />
-                            <Button
-                                type="submit"
-                                variant="secondary"
-                                pending={processing}
-                                className="justify-self-start"
-                            >
+                            <Button type="submit" pending={processing} className="justify-self-start">
                                 {processing ? 'Connecting…' : account ? 'Replace the key' : 'Connect'}
                             </Button>
                         </div>

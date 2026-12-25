@@ -162,7 +162,7 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
                     <h2 id="rail-reports" className={heading}>
                         Reports
                     </h2>
-                    <ul className="grid gap-0.5">
+                    <ul className="grid grid-cols-1 gap-0.5">
                         {SECTIONS.map(([title, Icon]) => (
                             <RailLink key={title} href={`#${title.toLowerCase()}`}>
                                 <Icon aria-hidden /> {title}
@@ -176,7 +176,7 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
                     <h2 id="rail-sites" className={heading}>
                         Sites
                     </h2>
-                    <ul className="grid gap-0.5">
+                    <ul className="grid grid-cols-1 gap-0.5">
                         {sites.slice(0, 12).map((name) => (
                             <RailLink key={name} href={`/sites/${name}`} current={name === domain}>
                                 <Monogram name={name} className="size-5" />
@@ -184,7 +184,7 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
                             </RailLink>
                         ))}
                         <RailLink href="/">
-                            <LayoutGrid aria-hidden /> All sites
+                            <LayoutGrid aria-hidden /> Sites
                         </RailLink>
                     </ul>
                 </nav>

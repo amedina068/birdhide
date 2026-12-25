@@ -16,7 +16,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateRange, hasGoal, intervals, PERIODS, type Site, type View } from '@/lib/dashboard';
-import { formatMetric, formatRange, METRICS } from '@/lib/format';
+import { formatMetric, formatRange, MEANINGS, METRICS } from '@/lib/format';
 import { type Report, useReport } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 import { Chart } from './chart';
@@ -56,18 +56,12 @@ export function Overview({ site, view, change, tick, className }: Props) {
     );
     const values = totals.data?.results[0]?.metrics;
     const previous = totals.data?.comparison?.results[0]?.metrics;
-    const converts = hasGoal(view.filters);
-    const name = (key: string) => {
-        if (converts && key === 'visitors') return 'Unique conversions';
-        return converts && key === 'events' ? 'Total conversions' : METRICS[key];
-    };
-
     const error = totals.error ?? chart.error;
     const period = PERIODS.find(([key]) => key === view.period)?.[1] ?? 'Selected dates';
     const news = useNews(
         JSON.stringify([base, comparison, metric]),
         !totals.loading && values
-            ? `${period}: ${formatMetric(metric, values[metrics.indexOf(metric)], true)} ${name(metric).toLowerCase()}.`
+            ? `${period}: ${formatMetric(metric, values[metrics.indexOf(metric)], true)} ${METRICS[metric].toLowerCase()}.`
             : null,
     );
 
@@ -83,7 +77,7 @@ export function Overview({ site, view, change, tick, className }: Props) {
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 pt-5 sm:px-6">
                 <div aria-hidden>
                     <p className="flex items-center gap-2 font-medium">
-                        <MetricIcon metric={metric} /> {name(metric)}
+                        <MetricIcon metric={metric} /> {METRICS[metric]}
                     </p>
                     {values || totals.error ? (
                         <p className="text-5xl leading-tight font-semibold tracking-tight sm:text-6xl">
@@ -93,8 +87,9 @@ export function Overview({ site, view, change, tick, className }: Props) {
                         <Skeleton className="my-2 h-12 w-40 sm:h-14" />
                     )}
                 </div>
+                <p className="text-muted-foreground order-last w-full text-sm">{MEANINGS[metric]}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
-                    <Legend report={chart.data} />
+                    <Legend report={chart.data} timezone={site.timezone} />
                     {units.length > 1 && (
                         <Select value={unit} onValueChange={(interval) => change({ interval })}>
                             <SelectTrigger size="sm" aria-label="Interval of the chart">
@@ -154,7 +149,7 @@ export function Overview({ site, view, change, tick, className }: Props) {
                     >
                         <span className="text-muted-foreground flex items-center gap-2 text-sm">
                             <MetricIcon metric={key} />
-                            <span className="min-w-0 truncate">{name(key)}</span>
+                            <span className="min-w-0">{METRICS[key]}</span>
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
                             {values || totals.error ? (
@@ -211,10 +206,10 @@ function useNews(key: string, text: string | null) {
     return news;
 }
 
-function Legend({ report }: { report: Report | null }) {
-    const range = (labels?: string[]) => labels?.length && formatRange(labels[0], labels[labels.length - 1]);
-    const now = range(report?.meta.time_labels);
-    const before = report?.comparison?.results.length ? range(report.comparison.meta.time_labels) : null;
+function Legend({ report, timezone }: { report: Report | null; timezone: string }) {
+    const range = (days?: [string, string]) => days && formatRange(...days);
+    const now = range(report?.meta.days);
+    const before = report?.comparison?.results.length ? range(report.comparison.meta.days) : null;
 
     return (
         <ul className="text-muted-foreground flex flex-wrap gap-x-4 text-xs">
@@ -225,9 +220,10 @@ function Legend({ report }: { report: Report | null }) {
             )}
             {before && (
                 <li className="flex items-center gap-2">
-                    <i className="bg-before size-2.5 rounded-[2px]" aria-hidden /> {before}
+                    <i className="bg-before border-input border size-2.5 rounded-[2px]" aria-hidden /> {before}
                 </li>
             )}
+            {now && <li>Time zone: {timezone.replaceAll('_', ' ')}</li>}
         </ul>
     );
 }

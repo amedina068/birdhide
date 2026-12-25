@@ -7,6 +7,21 @@ interface Props {
     canEdit: boolean;
 }
 
+export function FrameworkHelp() {
+    return (
+        <p className="text-muted-foreground text-sm">
+            <a
+                href="https://plume.amedina.me/docs/frameworks"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground font-medium underline underline-offset-4"
+            >
+                Steps for WordPress, Shopify, Next.js and more
+            </a>
+        </p>
+    );
+}
+
 /** The dashboard of a site before its first event. The page changes to the reports without a reload. */
 export function Welcome({ domain, host, canEdit }: Props) {
     if (!canEdit) {
@@ -22,10 +37,12 @@ export function Welcome({ domain, host, canEdit }: Props) {
             <div>
                 <h2 className="text-lg font-semibold tracking-tight">Install the script</h2>
                 <p className="text-muted-foreground mt-1 text-sm">
-                    Put this tag in the <code>&lt;head&gt;</code> of each page of {domain}. Then publish the site.
+                    Put this tag in the <code>&lt;head&gt;</code> of each page of {domain}. Then publish the site. If
+                    another person manages the website, send them this line.
                 </p>
             </div>
             <CopyBox text={`<script defer src="${host}/js/plume.js"></script>`} />
+            <FrameworkHelp />
             <div className="bg-muted flex items-center gap-3 rounded-md px-4 py-3 text-sm" role="status">
                 <span className="relative flex size-2.5" aria-hidden>
                     <span className="bg-chart absolute inline-flex size-full animate-ping rounded-full opacity-60" />

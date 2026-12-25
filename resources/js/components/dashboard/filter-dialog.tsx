@@ -113,6 +113,9 @@ export function FilterDialog({ site, view, change, filter, onClose }: Props) {
                         spellCheck={false}
                         required
                     />
+                    <p role="status" className="sr-only">
+                        {data && values.length === 0 && 'No value of this period has this text.'}
+                    </p>
                     <ul
                         className="-mx-2 h-56 [@media(max-height:32rem)]:h-28 overflow-y-auto"
                         aria-label="Values of this period"
