@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { Bookmark, Calendar, Check, Filter as FilterIcon, X } from 'lucide-react';
 import { type FormEvent, lazy, type ReactNode, Suspense, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -49,7 +49,7 @@ export function PeriodMenu({ view, change }: Props) {
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button ref={button} variant="outline" size="sm" className="min-w-40 justify-start">
+                    <Button ref={button} variant="outline" size="sm" className="justify-start sm:min-w-40">
                         <Calendar /> {name}
                     </Button>
                 </DropdownMenuTrigger>
@@ -114,22 +114,37 @@ export function FilterMenu({ site, view, change }: Props & { site: Site }) {
     );
 }
 
-export function SegmentMenu({ segments, change }: { segments: Segment[]; change: Props['change'] }) {
+interface SegmentMenuProps {
+    segments: Segment[];
+    change: Props['change'];
+    /** The page that deletes a segment, for a person who can open it. */
+    settings?: string;
+}
+
+export function SegmentMenu({ segments, change, settings }: SegmentMenuProps) {
     if (segments.length === 0) return null;
 
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm">
-                    <Bookmark /> Segments
+                    <Bookmark /> <span className="max-sm:sr-only">Segments</span>
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)]">
                 {segments.map((segment) => (
                     <DropdownMenuItem key={segment.id} onSelect={() => change({ filters: segment.filters })}>
-                        {segment.name}
+                        <span className="truncate">{segment.name}</span>
                     </DropdownMenuItem>
                 ))}
+                {settings && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                            <Link href={settings}>Manage segments</Link>
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     );

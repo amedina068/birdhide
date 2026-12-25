@@ -43,10 +43,10 @@ pub struct Settings {
     monthly_to: Option<String>,
     #[validate(max_length(1000))]
     alert_to: Option<String>,
-    #[validate(between(0, 1_000_000))]
+    #[validate(between(0, 1_000_000).message("Enter a number from 0 to 1,000,000."))]
     #[serde(default)]
     alert_above: i64,
-    #[validate(between(0, 1_000_000))]
+    #[validate(between(0, 1_000_000).message("Enter a number from 0 to 1,000,000."))]
     #[serde(default)]
     alert_below: i64,
 }

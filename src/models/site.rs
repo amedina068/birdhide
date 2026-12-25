@@ -97,10 +97,15 @@ pub fn normalize_domain(input: &str) -> String {
 
 /// A normalized domain must look like a host name, for example `example.com` or `localhost`.
 pub fn is_domain(domain: &str) -> bool {
-    let labels = domain == "localhost" || domain.contains('.');
-    labels
+    if domain == "localhost" || domain.parse::<std::net::Ipv4Addr>().is_ok() {
+        return true;
+    }
+    let has_name = |label: &str| label.chars().any(char::is_alphabetic);
+    domain.rsplit_once('.').is_some_and(|(_, last)| has_name(last))
         && domain.split('.').all(|label| {
             !label.is_empty()
+                && !label.starts_with('-')
+                && !label.ends_with('-')
                 && label
                     .chars()
                     .all(|char| char.is_alphanumeric() || matches!(char, '-' | '_'))

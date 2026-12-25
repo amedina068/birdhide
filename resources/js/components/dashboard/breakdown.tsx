@@ -148,7 +148,10 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                     const page = ['page', 'entry_page', 'exit_page'].includes(dimension);
                     return (
                         <Fragment key={value}>
-                            <tr className="group border-b">
+                            <tr
+                                className={cn('group border-b', onSelect && 'cursor-pointer')}
+                                onClick={() => onSelect?.(value)}
+                            >
                                 <td>
                                     <div className="relative flex items-center">
                                         <span
@@ -167,16 +170,16 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                             type="button"
                                             title={name}
                                             disabled={!onSelect}
-                                            onClick={() => onSelect?.(value)}
-                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 my-2 rounded-sm pr-2 text-left outline-hidden focus-visible:ring-2 line-clamp-2 wrap-anywhere pointer-coarse:min-h-11"
+                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 my-2 rounded-sm pr-2 text-left outline-hidden focus-visible:ring-2 line-clamp-2 wrap-anywhere pointer-coarse:line-clamp-6 pointer-coarse:min-h-11"
                                         >
-                                            {name}
+                                            {page ? <Path text={name} /> : name}
                                         </button>
                                         {page && !EMPTY.includes(value) && (
                                             <a
                                                 href={`https://${site.domain}${value}`}
                                                 target="_blank"
                                                 rel="noreferrer"
+                                                onClick={(event) => event.stopPropagation()}
                                                 aria-label={`Open ${value} in a new tab`}
                                                 className="text-muted-foreground relative shrink-0 p-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:p-3.5 pointer-coarse:opacity-100"
                                             >
@@ -211,6 +214,16 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
             </tbody>
         </table>
     );
+}
+
+/** A long path breaks after a slash, not in a word. */
+function Path({ text }: { text: string }) {
+    return text.split(/(?<=\/)/).map((part, index) => (
+        <Fragment key={index}>
+            {part}
+            <wbr />
+        </Fragment>
+    ));
 }
 
 interface DetailsProps extends Omit<PanelProps, 'change' | 'tick'> {
@@ -261,7 +274,7 @@ function Details({ site, view, dimension, filters, fixed, onClose, onSelect }: D
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
+            <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-3xl">
                 <DialogHeader>
                     <DialogTitle>{dimensionLabel(dimension)}</DialogTitle>
                     <DialogDescription>Select a row to filter the dashboard.</DialogDescription>
@@ -278,7 +291,7 @@ function Details({ site, view, dimension, filters, fixed, onClose, onSelect }: D
                         <Download /> CSV
                     </Button>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="min-h-0 flex-1 overflow-y-auto [@media(max-height:32rem)]:flex-none [@media(max-height:32rem)]:overflow-visible">
                     {error && <Failure error={error} retry={retry} />}
                     {!data && !error && <Skeleton className="h-64" />}
                     {rows && (

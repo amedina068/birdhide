@@ -47,7 +47,7 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
                     <AddSite />
                 </div>
             ) : (
-                <ul className="grid gap-4 sm:grid-cols-2 lg:gap-5 xl:grid-cols-3">
+                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-5 xl:grid-cols-3">
                     {sites.map((site) => (
                         <li key={site.domain}>
                             <Link

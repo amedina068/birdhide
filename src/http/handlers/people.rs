@@ -89,9 +89,7 @@ pub async fn store(
     if input.email == me.email {
         invalid!(email => "You cannot invite yourself. Change your password on the account page.");
     }
-    if input.role != Role::Admin && !input.all_sites && input.sites.is_empty() {
-        invalid!(sites => "Select one site or more.");
-    }
+    check_sites(input.role, input.all_sites, &input.sites).await?;
     let link = invitations::invite(&input.email, input.role, input.all_sites, &input.sites).await?;
     inertia::flash("link", link)?;
 
@@ -115,9 +113,7 @@ pub async fn update(
     Valid(input): Valid<AccessChange>,
 ) -> laravel::Result<Redirect> {
     let mut person = other(&me, id).await?;
-    if input.role != Role::Admin && !input.all_sites && input.sites.is_empty() {
-        invalid!(sites => "Select one site or more.");
-    }
+    check_sites(input.role, input.all_sites, &input.sites).await?;
     update!(person {
         role: input.role,
         all_sites: input.all_sites
@@ -137,6 +133,22 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, Params(id): Params<
     inertia::flash("toast", "Person deleted.")?;
 
     Ok(Redirect::back())
+}
+
+/// Another administrator can delete a site while the form is open.
+async fn check_sites(role: Role, all_sites: bool, ids: &[i64]) -> laravel::Result<()> {
+    if role == Role::Admin || all_sites {
+        return Ok(());
+    }
+    if ids.is_empty() {
+        invalid!(sites => "Select one site or more.");
+    }
+    let known = Site::query().get().await?;
+    if !ids.iter().all(|id| known.iter().any(|site| site.id == *id)) {
+        invalid!(sites => "One of these sites does not exist anymore. Reload the page.");
+    }
+
+    Ok(())
 }
 
 async fn other(me: &User, id: u64) -> laravel::Result<User> {

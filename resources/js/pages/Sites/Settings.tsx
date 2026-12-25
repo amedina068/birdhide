@@ -1,6 +1,6 @@
 import { Form, Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Plus, X } from 'lucide-react';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyBox } from '@/components/copy-box';
 import { Field, TimezoneField } from '@/components/field';
@@ -255,7 +255,7 @@ interface SiteFormProps {
 
 /** Two panes with one form, because one request saves all the settings of the site. */
 function SiteForm({ site, link, active, open }: SiteFormProps) {
-    const { data, setData, put, processing, errors } = useForm({
+    const { data, setData, put, processing, errors, isDirty, setDefaults } = useForm({
         timezone: site.timezone,
         public: site.public,
         weekly_to: site.weekly_to,
@@ -265,11 +265,32 @@ function SiteForm({ site, link, active, open }: SiteFormProps) {
         alert_below: site.alert_below,
     });
 
+    useEffect(() => {
+        if (!isDirty) return;
+        const message = 'You did not save your changes. Do you want to leave this page?';
+        // Only a visit to another page loses the text. A save or a deletion on this page does not.
+        const stop = router.on('before', ({ detail: { visit } }) => {
+            const leaves = visit.method === 'get' && visit.url.pathname !== window.location.pathname;
+            return leaves ? window.confirm(message) : undefined;
+        });
+        const unload = (event: BeforeUnloadEvent) => event.preventDefault();
+        window.addEventListener('beforeunload', unload);
+        return () => {
+            stop();
+            window.removeEventListener('beforeunload', unload);
+        };
+    }, [isDirty]);
+
     function submit(event: FormEvent) {
         event.preventDefault();
         put(`/sites/${site.domain}/settings`, {
             preserveScroll: true,
             preserveState: true,
+            onSuccess: () => {
+                setDefaults();
+                // The answer of the server has no part after #.
+                open(active);
+            },
             onError: (errors) => open(errors.timezone ? 'general' : 'email'),
         });
     }
@@ -459,6 +480,7 @@ function FunnelForm({ url }: { url: string }) {
 
 function DeleteSite({ domain, url }: { domain: string; url: string }) {
     const [text, setText] = useState('');
+    const { delete: destroy, processing } = useForm({});
 
     return (
         <Dialog onOpenChange={() => setText('')}>
@@ -480,7 +502,12 @@ function DeleteSite({ domain, url }: { domain: string; url: string }) {
                     onChange={(event) => setText(event.target.value)}
                     autoComplete="off"
                 />
-                <Button variant="destructive" disabled={text !== domain} onClick={() => router.delete(url)}>
+                <Button
+                    variant="destructive"
+                    disabled={text !== domain}
+                    pending={processing}
+                    onClick={() => destroy(url)}
+                >
                     Delete the site and its data
                 </Button>
             </DialogContent>

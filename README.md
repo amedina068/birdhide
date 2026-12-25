@@ -144,7 +144,7 @@ Run a command in the container, for example `docker exec plume plume site:add ex
 | `doctor` | Examine the installation and print the problems |
 | `user:create` | Create an administrator, or change a password |
 | `site:add <domain>` | Add a site and print its script tag |
-| `site:list`, `site:delete <domain>` | List the sites, or delete a site and its data |
+| `site:list`, `site:delete <domain>` | List the sites, or delete a site and its data. In a script, add `--force`. |
 | `key:create <name>` | Create an API key |
 | `import:file`, `import:google`, `export` | Move data. See [Import and export](#import-and-export-on-the-command-line). |
 | `totals:build` | Build the daily and monthly totals now. The server also builds them in the background. |

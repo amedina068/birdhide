@@ -41,7 +41,8 @@ async function fetchReport<T>(url: string, query: Query, signal: AbortSignal): P
         throw error.name === 'AbortError' ? error : new Error('Cannot connect to the server.');
     });
     if (response.ok) return (await response.json()) as T;
-    if (response.status === 419 || response.status === 404) throw new Error('Your session ended. Reload the page.');
+    if (response.status === 419 || response.status === 404)
+        throw new Error('You cannot open this dashboard anymore. Reload the page.');
     const body = (await response.json().catch(() => null)) as { error?: string } | null;
     throw new Error(body?.error ?? 'The server did not answer the query.');
 }
@@ -54,6 +55,11 @@ function remember(key: string, data: unknown) {
     answers.delete(key);
     answers.set(key, data);
     if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value ?? '');
+}
+
+/** The next person on this computer must not see the reports of the last one. */
+export function forgetReports() {
+    answers.clear();
 }
 
 export interface Result<T> {

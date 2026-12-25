@@ -28,7 +28,7 @@ const COLUMNS: &str = "visitors, visits, pageviews, events, started, bounces, du
     engaged_n";
 
 /// One import, for the settings page. The status is `uploading`, `waiting`, `reading`, `saving`,
-/// `cleaning`, `done` or `failed`.
+/// `cleaning`, `done`, `failed` or `deleting`.
 #[derive(Debug, Serialize, db::FromRow)]
 pub struct Import {
     pub id: i64,
@@ -47,7 +47,7 @@ pub async fn latest(site: &Site) -> laravel::Result<Vec<Import>> {
     let id = site.id;
     db::query!(
         "SELECT id, site_id, name, file, size, status, progress, message FROM imports WHERE site_id = {id}
-         ORDER BY id DESC LIMIT 5"
+         ORDER BY id DESC LIMIT 50"
     )
     .select_as()
     .await
@@ -143,12 +143,16 @@ impl Import {
         Ok(received)
     }
 
-    /// Delete an import. The days that it added to the reports stay. Returns `false` for an import that runs.
+    /// Delete an import. If it added days to the reports, `run_due` deletes them. Returns `false` for an import that runs.
     pub async fn remove(&self) -> laravel::Result<bool> {
         let id = self.id;
+        if self.status == "done" {
+            update(id, "deleting", 0, "").await?;
+            return Ok(true);
+        }
         // The import can start at each moment, so one statement examines the status and deletes the row.
         let deleted =
-            db::query!("DELETE FROM imports WHERE id = {id} AND status IN ('uploading', 'waiting', 'done', 'failed')")
+            db::query!("DELETE FROM imports WHERE id = {id} AND status IN ('uploading', 'waiting', 'failed')")
                 .delete()
                 .await?;
         if deleted > 0 {
@@ -170,7 +174,7 @@ pub async fn run_due() -> laravel::Result<()> {
     let old = laravel::now().timestamp().as_second() - STALE;
     let stopped: Vec<Import> = db::query!(
         "SELECT id, site_id, name, file, size, status, progress, message FROM imports
-         WHERE updated_at < {old} AND status NOT IN ('done', 'failed') AND (status = 'uploading' OR file = '')"
+         WHERE updated_at < {old} AND status NOT IN ('done', 'failed', 'deleting') AND (status = 'uploading' OR file = '')"
     )
     .select_as()
     .await?;
@@ -180,7 +184,8 @@ pub async fn run_due() -> laravel::Result<()> {
 
     let next: Option<Import> = db::query!(
         "SELECT id, site_id, name, file, size, status, progress, message FROM imports
-         WHERE status IN ('waiting', 'reading', 'saving', 'cleaning') AND file <> '' ORDER BY id LIMIT 1"
+         WHERE status = 'deleting' OR (status IN ('waiting', 'reading', 'saving', 'cleaning') AND file <> '')
+         ORDER BY id LIMIT 1"
     )
     .select_one_as()
     .await?;
@@ -191,6 +196,10 @@ pub async fn run_due() -> laravel::Result<()> {
         return Ok(());
     };
 
+    if import.status == "deleting" {
+        return erase(&site, &import).await;
+    }
+
     let result = match import.status.as_str() {
         "cleaning" => Ok(clean(import.id, import.message.clone()).await?),
         "saving" => Ok(publish(&site, import.id, import.message.clone()).await?),
@@ -200,6 +209,27 @@ pub async fn run_due() -> laravel::Result<()> {
         Ok(_) => import.delete_file(),
         Err(message) => fail(&import, &message).await?,
     }
+
+    Ok(())
+}
+
+/// Delete the days that an import added to the reports. A day that a newer import replaced belongs to that import.
+async fn erase(site: &Site, import: &Import) -> laravel::Result<()> {
+    let (id, site_id) = (import.id, site.id);
+    let others: i64 = db::query!(
+        "SELECT COUNT(*) FROM imports WHERE site_id = {site_id} AND id <> {id} AND status NOT IN ('uploading', 'failed')"
+    )
+    .scalar()
+    .await?
+    .unwrap_or(0);
+    delete_in_steps("imported", "site_id, kind, day, value", |sql| {
+        sql.push("site_id = ").int(site_id).push(" AND (import_id = ").int(id);
+        // The days of version 0.2 have no import. They go away together with the last import of the site.
+        sql.push(if others == 0 { " OR import_id IS NULL)" } else { ")" });
+    })
+    .await?;
+    rollup::forget_months(site).await?;
+    db::query!("DELETE FROM imports WHERE id = {id}").delete().await?;
 
     Ok(())
 }
@@ -365,8 +395,8 @@ async fn publish(site: &Site, id: i64, message: String) -> laravel::Result<Strin
                 .delete()
                 .await?;
                 tx.query(db::AssertSqlSafe(format!(
-                    "INSERT INTO imported (site_id, kind, day, value, {COLUMNS})
-                     SELECT ?, kind, day, value, {COLUMNS} FROM import_rows
+                    "INSERT INTO imported (site_id, import_id, kind, day, value, {COLUMNS})
+                     SELECT ?, import_id, kind, day, value, {COLUMNS} FROM import_rows
                      WHERE import_id = ? AND kind = ? AND day IN (SELECT value FROM json_each(?))"
                 )))
                 .bind(site_id)

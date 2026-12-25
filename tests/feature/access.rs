@@ -65,3 +65,15 @@ async fn a_dashboard_session_stores_no_ip_address(_app: Application) -> laravel:
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_browser_encrypts_the_history_of_a_private_page(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    app.get("/")
+        .acting_as(&user)
+        .await
+        .assert_header("cache-control", "no-store, private")
+        .assert_see_html(r#""encryptHistory":true"#);
+
+    Ok(())
+}

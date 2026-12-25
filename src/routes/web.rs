@@ -42,7 +42,9 @@ pub fn routes(route: &mut Router) {
         route.get("/sites", sites::names);
         route.post("/sites/{site}/searches", reports::searches);
         route.get("/account", api_keys::index);
-        route.put("/account/password", passwords::update);
+        route
+            .put("/account/password", passwords::update)
+            .middleware(Throttle::per_minute(10));
         route.post("/logout", sessions::destroy);
 
         route.middleware(can_edit_site).group(|route| {

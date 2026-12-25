@@ -241,6 +241,12 @@ async fn it_counts_the_current_visitors(app: Application) -> laravel::Result<()>
     let sites = app.get("/api/v1/sites").token(&token).await.json();
     assert_eq!(sites["sites"], json!([{ "domain": site.domain, "timezone": "UTC" }]));
     app.get("/api/v1/sites").await.assert_unauthorized();
+    app.post("/api/v1/query")
+        .header("content-type", "application/json")
+        .body("not json")
+        .await
+        .assert_bad_request()
+        .assert_header_contains("content-type", "json");
 
     Ok(())
 }

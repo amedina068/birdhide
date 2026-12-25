@@ -11,6 +11,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
+import { endSession, rememberSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
 export function Logo() {
@@ -29,6 +30,8 @@ export default function AppLayout({ children, rail }: { children: ReactNode; rai
     const page = usePage<{ user: string | null; admin: boolean }>();
     const { user, admin } = page.props;
     const message = page.flash.toast;
+
+    useEffect(() => rememberSession(user), [user]);
 
     useEffect(() => {
         if (typeof message === 'string') toast.success(message);
@@ -171,7 +174,7 @@ function UserMenu({ user, admin, className }: { user: string; admin: boolean; cl
                     </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => router.post('/logout')}>
+                <DropdownMenuItem onSelect={() => router.post('/logout', {}, { onStart: endSession })}>
                     <LogOut /> Log out
                 </DropdownMenuItem>
             </DropdownMenuContent>

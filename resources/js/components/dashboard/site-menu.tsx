@@ -20,7 +20,7 @@ export function SiteMenu({ domain, sites }: { domain: string; sites: string[] })
                     <ChevronsUpDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
                     <span className="sr-only">Change the site</span>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-96 min-w-56">
+                <DropdownMenuContent align="start" className="max-h-96 max-w-[calc(100vw-2rem)] min-w-56">
                     {sites.map((name) => (
                         <DropdownMenuItem key={name} asChild>
                             <Link href={`/sites/${name}`}>

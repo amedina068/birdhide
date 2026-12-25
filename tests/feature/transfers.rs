@@ -58,6 +58,16 @@ async fn a_user_uploads_a_plausible_export(app: Application) -> laravel::Result<
     let body = json!({ "metrics": ["visitors", "pageviews"], "period": DAYS });
     assert_eq!(query(&app, &site, body).await?, json!([[30, 70]]));
 
+    // The deletion of the import takes its days out of the reports.
+    app.delete(format!("{url}/{id}"))
+        .acting_as(&user)
+        .await
+        .assert_no_content();
+    assert_eq!(status(&app, &user, &url).await?["status"], "deleting");
+    queue::run_due().await?;
+    let body = json!({ "metrics": ["visitors"], "period": DAYS });
+    assert_eq!(query(&app, &site, body).await?, json!([[0]]));
+
     upload(&app, &user, &site, "export.zip", b"not a zip file").await?;
     let import = status(&app, &user, &url).await?;
     assert_eq!(import["status"], "failed");

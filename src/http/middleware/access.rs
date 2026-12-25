@@ -1,5 +1,5 @@
 use laravel::auth::Authenticated;
-use laravel::http::{Next, Request, Response, middleware};
+use laravel::http::{HeaderValue, Next, Request, Response, middleware};
 use laravel::prelude::*;
 
 use crate::models::{Site, SitePolicy, User};
@@ -31,12 +31,24 @@ pub async fn can_edit_site(
     Ok(next.run(request).await)
 }
 
+/// An API client gets each error as JSON, also when it sends no `Accept` header.
+#[middleware]
+pub async fn json_errors(mut request: Request, next: Next) -> Response {
+    request
+        .headers_mut()
+        .insert("accept", HeaderValue::from_static("application/json"));
+
+    next.run(request).await
+}
+
 /// The dashboard loads only its own files. Its addresses can hold a token, so no other site gets them.
+/// The browser keeps no copy, because the Back button works also after a logout.
 #[middleware]
 pub async fn private_pages(request: Request, next: Next) -> Response {
     let response = next
         .run(request)
         .await
+        .with_header("cache-control", "no-store, private")
         .with_header("referrer-policy", "same-origin")
         .with_header("permissions-policy", "camera=(), microphone=(), geolocation=()");
     if cfg!(debug_assertions) {

@@ -17,6 +17,20 @@ CAUTION: Change the script tags and the API clients when you install this versio
 - The tools of the MCP server use the same new names.
 - The automatic events are `Outbound link`, `File download` and `Form submission`. An import of Plausible gives them the same names.
 
+- The list of imports shows each import, and you can delete an import together with its data.
+- The commands `site:delete` with no confirmation and `export` to an existing file stop with an error.
+
+### Fixed
+
+- After a logout, the Back button does not show private pages. This protection needs HTTPS or `localhost`.
+- On a phone, long names of sites, funnels and segments do not make the page wider. A tap on a row of a report filters the dashboard.
+- A double click on a deletion does not end on an error page.
+- The settings page asks before you leave it with changes that you did not save.
+- A wrong period in the address shows the default period, not an empty page.
+- An invitation link that does not work tells why.
+- A site needs a correct domain. Before, Plume accepted `-.-`.
+- A request to the API with a broken JSON body gets a JSON error, not an HTML page. `plume --version` shows the version of Plume.
+
 ### Removed
 
 - The Script ID of a site, and the option `--script-id` of `site:add`.

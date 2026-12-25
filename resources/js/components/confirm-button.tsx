@@ -11,7 +11,8 @@ interface Props {
     title: string;
     description: string;
     action: string;
-    url: string;
+    /** The address that deletes the thing, or a function that does it. */
+    url: string | (() => Promise<unknown>);
     data?: Record<string, string>;
 }
 
@@ -20,20 +21,22 @@ export function ConfirmButton({ label = 'Delete', name, title, description, acti
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
     const button = useRef<HTMLButtonElement>(null);
+    const sent = useRef(false);
 
     function confirm() {
+        // The second click of a double click can come before the button changes.
+        if (sent.current) return;
+        sent.current = true;
         const card = button.current?.closest<HTMLElement>('[data-slot="card"]');
-        router.delete(url, {
-            data,
-            preserveScroll: true,
-            preserveState: true,
-            onStart: () => setPending(true),
-            onFinish: () => {
-                setPending(false);
-                setOpen(false);
-                requestAnimationFrame(() => card?.focus({ preventScroll: true }));
-            },
-        });
+        const finish = () => {
+            sent.current = false;
+            setPending(false);
+            setOpen(false);
+            requestAnimationFrame(() => card?.focus({ preventScroll: true }));
+        };
+        setPending(true);
+        if (typeof url === 'function') void url().finally(finish);
+        else router.delete(url, { data, preserveScroll: true, preserveState: true, onFinish: finish });
     }
 
     return (

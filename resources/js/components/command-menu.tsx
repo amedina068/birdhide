@@ -12,7 +12,11 @@ const group =
 
 /** Ctrl+K or Cmd+K opens this menu. It goes to each site, period and page from the keyboard. */
 export default function CommandMenu({ onClose }: { onClose: () => void }) {
-    const { admin, site } = usePage<{ admin: boolean; site?: { domain: string } }>().props;
+    const { admin, site, can_edit } = usePage<{
+        admin: boolean;
+        site?: { domain: string };
+        can_edit?: boolean;
+    }>().props;
     const [sites, setSites] = useState<string[]>([]);
     const dashboard = site ? `/sites/${site.domain}` : null;
 
@@ -71,7 +75,10 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
                             {link('/', <Globe />, 'All sites')}
                         </Command.Group>
                         <Command.Group heading="Pages" className={group}>
-                            {dashboard && link(`${dashboard}/settings`, <Settings />, `Settings of ${site?.domain}`)}
+                            {/* The settings page has no `can_edit`, and only a person with this access can open it. */}
+                            {dashboard &&
+                                can_edit !== false &&
+                                link(`${dashboard}/settings`, <Settings />, `Settings of ${site?.domain}`)}
                             {admin && link('/people', <Users />, 'People', ['team', 'users', 'invite'])}
                             {link('/account', <Settings />, 'Account', [
                                 'password',

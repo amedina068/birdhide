@@ -24,6 +24,9 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
     let Ok(message) = serde_json::from_slice::<Value>(request.content().map_or(&[][..], |body| body)) else {
         return Ok(Json(error(&Value::Null, -32700, "The JSON is not valid.")).into_response());
     };
+    if !message.is_object() {
+        return Ok(Json(error(&Value::Null, -32600, "The message must be a JSON object.")).into_response());
+    }
     // A message with no id is a notification. It gets no answer.
     let Some(id) = message.get("id") else {
         return Ok(StatusCode::ACCEPTED.into_response());

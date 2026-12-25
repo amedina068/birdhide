@@ -91,6 +91,13 @@ function readView(period: string): View {
     const params = new URLSearchParams(window.location.search);
     const view = { ...DEFAULTS, period };
     for (const key of TEXT_KEYS) view[key] = params.get(key) ?? view[key];
+    // A shared or edited address can have a period that does not exist.
+    const day = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text));
+    const known =
+        view.period === 'custom'
+            ? day(view.from) && day(view.to) && view.from <= view.to
+            : PERIODS.some(([key]) => key === view.period);
+    if (!known) Object.assign(view, { period, from: '', to: '' });
     view.filters = params.getAll('f').flatMap((text) => {
         try {
             const filter = JSON.parse(text) as Filter;

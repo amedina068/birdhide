@@ -52,6 +52,7 @@ export default function People({ people, sites, invited, me }: Props) {
     const { link } = usePage().flash;
     const [edited, setEdited] = useState<Person | null>(null);
     const [deleted, setDeleted] = useState<Person | null>(null);
+    const [deleting, setDeleting] = useState(false);
 
     return (
         <AppLayout>
@@ -166,9 +167,18 @@ export default function People({ people, sites, invited, me }: Props) {
                     </DialogHeader>
                     <Button
                         variant="destructive"
+                        pending={deleting}
                         onClick={() => {
-                            router.delete(`/people/${deleted?.id}`, { preserveScroll: true });
-                            setDeleted(null);
+                            // The second click of a double click comes while the dialog closes.
+                            if (!deleted || deleting) return;
+                            router.delete(`/people/${deleted.id}`, {
+                                preserveScroll: true,
+                                onStart: () => setDeleting(true),
+                                onFinish: () => {
+                                    setDeleting(false);
+                                    setDeleted(null);
+                                },
+                            });
                         }}
                     >
                         Delete the person

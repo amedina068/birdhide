@@ -19,11 +19,12 @@ async fn an_invited_person_sees_only_the_selected_sites(app: Application) -> lar
         .strip_prefix("http://localhost")
         .expect("a local address")
         .to_owned();
-    app.get("/invitations/wrong").await.assert_not_found();
+    app.get("/invitations/wrong").await.assert_see_html(r#""email":null"#);
     app.get(&path).await.assert_ok();
     let form = json!({ "password": "long-password", "password_confirmation": "long-password" });
     app.post(&path).form(&form).await.assert_redirect();
-    app.post(&path).form(&form).await.assert_not_found();
+    app.post(&path).form(&form).await.assert_redirect_to(&path);
+    app.get(&path).await.assert_see_html(r#""email":null"#);
 
     let ben = User::query()
         .filter(User::email.eq("ben@example.com"))
@@ -150,7 +151,7 @@ async fn a_change_of_access_ends_the_open_invitation(app: Application) -> larave
         .acting_as(&admin)
         .await
         .assert_redirect();
-    app.get(path).await.assert_not_found();
+    app.get(path).await.assert_see_html(r#""email":null"#);
     app.post("/people")
         .acting_as(&admin)
         .json(json!({ "email": admin.email, "role": "viewer", "all_sites": true }))

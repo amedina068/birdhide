@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { ConfirmButton } from '@/components/confirm-button';
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { csrfToken } from '@/lib/stats';
@@ -8,7 +9,7 @@ interface Import {
     id: number;
     name: string;
     size: number;
-    status: 'uploading' | 'waiting' | 'reading' | 'saving' | 'cleaning' | 'done' | 'failed';
+    status: 'uploading' | 'waiting' | 'reading' | 'saving' | 'cleaning' | 'done' | 'failed' | 'deleting';
     progress: number;
     message: string;
 }
@@ -25,6 +26,7 @@ const LABELS: Record<Import['status'], string> = {
     cleaning: 'Almost done',
     done: 'Done',
     failed: 'Failed',
+    deleting: 'Deleting its data',
 };
 
 const wait = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
@@ -146,7 +148,7 @@ export function Imports({ url }: { url: string }) {
     );
 }
 
-function Row({ item, onRemove }: { item: Import; onRemove: () => void }) {
+function Row({ item, onRemove }: { item: Import; onRemove: () => Promise<void> }) {
     const { status, progress, name, message } = item;
     const ended = status === 'done' || status === 'failed';
 
@@ -158,15 +160,24 @@ function Row({ item, onRemove }: { item: Import; onRemove: () => void }) {
                 </span>
                 <span className={status === 'failed' ? 'text-destructive' : 'text-muted-foreground tabular-nums'}>
                     {LABELS[status]}
-                    {!ended && status !== 'waiting' && ` · ${progress}%`}
+                    {!ended && status !== 'waiting' && status !== 'deleting' && ` · ${progress}%`}
                 </span>
-                {(ended || status === 'waiting') && (
+                {status === 'done' && (
+                    <ConfirmButton
+                        name={`the import ${name}`}
+                        title={`Delete the import ${name}?`}
+                        description="The reports lose the days of this import. To get them back, import the file again."
+                        action="Delete the import and its data"
+                        url={onRemove}
+                    />
+                )}
+                {(status === 'failed' || status === 'waiting') && (
                     <Button variant="ghost" size="icon" aria-label={`Remove ${name} from the list`} onClick={onRemove}>
                         <Trash2 />
                     </Button>
                 )}
             </div>
-            {!ended && (
+            {!ended && status !== 'deleting' && (
                 <div
                     role="progressbar"
                     aria-label={`Import of ${name}`}

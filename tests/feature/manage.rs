@@ -21,7 +21,9 @@ async fn a_user_adds_and_changes_a_site(app: Application) -> laravel::Result<()>
         .await
         .assert_redirect();
     add("example.com", "UTC").await.assert_invalid(&["domain"]);
-    add("nodots", "UTC").await.assert_invalid(&["domain"]);
+    for domain in ["nodots", "-.-", "1.2", "-a.com", "a..com"] {
+        add(domain, "UTC").await.assert_invalid(&["domain"]);
+    }
     add("other.com", "Mars/Olympus").await.assert_invalid(&["timezone"]);
 
     let settings = json!({ "timezone": "UTC", "public": true });

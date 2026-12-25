@@ -33,6 +33,7 @@ pub async fn store(auth: Auth<User>, Valid(input): Valid<Login>) -> laravel::Res
 
 pub async fn destroy(auth: Auth<User>) -> laravel::Result<Redirect> {
     auth.logout().await?;
+    inertia::clear_history()?;
 
     Ok(redirect!(create))
 }

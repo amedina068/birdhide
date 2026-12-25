@@ -1,9 +1,25 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/layouts/app-layout';
 
-export default function Invitation({ token, email }: { token: string; email: string }) {
+export default function Invitation({ token, email }: { token: string; email: string | null }) {
+    if (email === null) {
+        return (
+            <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+                <Head title="Invitation" />
+                <h1 className="text-xl font-semibold">This link does not work anymore</h1>
+                <p className="text-muted-foreground max-w-sm text-sm">
+                    A link works one time, for seven days. If you have no account, ask your administrator for a new
+                    link.
+                </p>
+                <Button asChild variant="outline">
+                    <Link href="/login">Log in</Link>
+                </Button>
+            </main>
+        );
+    }
+
     return (
         <main className="flex min-h-screen items-center justify-center p-4">
             <Head title="Invitation" />
@@ -11,14 +27,14 @@ export default function Invitation({ token, email }: { token: string; email: str
                 action={`/invitations/${token}`}
                 method="post"
                 resetOnError={['password', 'password_confirmation']}
-                className="grid w-full max-w-sm gap-5"
+                className="grid w-full max-w-sm grid-cols-1 gap-5"
             >
                 {({ errors, processing }) => (
                     <>
                         <Logo />
                         <div className="grid gap-1">
                             <h1 className="text-xl font-semibold">Choose a password</h1>
-                            <p className="text-muted-foreground text-sm">You then log in with {email}.</p>
+                            <p className="text-muted-foreground text-sm wrap-anywhere">You then log in with {email}.</p>
                         </div>
                         <input type="hidden" name="email" value={email} autoComplete="username" />
                         <Field

@@ -54,12 +54,9 @@ pub async fn revoke(email: &str) -> laravel::Result<()> {
 }
 
 pub async fn show(Params(token): Params<String>) -> laravel::Result<Page> {
-    let invitation = find(&token).await?;
+    let email = find(&token).await?.map(|invitation| invitation.email);
 
-    Ok(inertia::render(
-        "Invitation",
-        props! { token, email => invitation.email },
-    ))
+    Ok(inertia::render("Invitation", props! { token, email }))
 }
 
 #[laravel::input]
@@ -74,12 +71,15 @@ pub async fn accept(
     Params(token): Params<String>,
     Valid(input): Valid<Acceptance>,
 ) -> laravel::Result<Redirect> {
-    let invitation = find(&token).await?;
+    // The page then tells that the link does not work.
+    let Some(invitation) = find(&token).await? else {
+        return Ok(redirect!(show, token));
+    };
     let role: Role = serde_json::from_value(invitation.role.into())?;
     let id = invitation.id;
     // The first request that deletes the row has the invitation.
     if db::query!("DELETE FROM invitations WHERE id = {id}").delete().await? == 0 {
-        laravel::abort!(404);
+        return Ok(redirect!(show, token));
     }
     let email = invitation.email.as_str();
     let user = if let Some(mut user) = User::query().filter(User::email.eq(email)).first().await? {
@@ -115,7 +115,7 @@ pub async fn destroy(Params(id): Params<i64>) -> laravel::Result<Redirect> {
     Ok(Redirect::back())
 }
 
-async fn find(token: &str) -> laravel::Result<Invitation> {
+async fn find(token: &str) -> laravel::Result<Option<Invitation>> {
     let hash = hash(token);
     let now = laravel::now().timestamp().as_second();
     let found: Vec<Invitation> = db::query!(
@@ -124,7 +124,7 @@ async fn find(token: &str) -> laravel::Result<Invitation> {
     .select_as()
     .await?;
 
-    found.into_iter().next().or_abort(404)
+    Ok(found.into_iter().next())
 }
 
 fn hash(token: &str) -> String {

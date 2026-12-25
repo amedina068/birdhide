@@ -41,7 +41,7 @@ export default function Show(props: Props) {
 }
 
 function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_searches, sites, app_url }: Props) {
-    const [view, change] = useView(is_new ? 'day' : '28d');
+    const [view, change] = useView(is_new ? 'today' : '28d');
     const { current, tick, offline, refresh } = useLive(site.domain, has_data);
     const panel = { site, view, change, tick };
 
@@ -68,11 +68,15 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
                         {current} current {current === 1 ? 'visitor' : 'visitors'}
                     </button>
                 )}
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     {has_data && (
                         <>
                             <FilterMenu site={site} view={view} change={change} />
-                            <SegmentMenu segments={segments} change={change} />
+                            <SegmentMenu
+                                segments={segments}
+                                change={change}
+                                settings={can_edit ? `/sites/${site.domain}/settings#segments` : undefined}
+                            />
                             <PeriodMenu view={view} change={change} />
                         </>
                     )}

@@ -28,7 +28,7 @@ pub async fn index(site: Site) -> laravel::Result<Json<Vec<Import>>> {
 pub struct NewImport {
     #[validate(required, max_length(255))]
     name: String,
-    #[validate(between(1, 10_737_418_240))]
+    #[validate(between(1, 10_737_418_240).message("The file is empty, or it has more than 10 GB."))]
     size: i64,
 }
 

@@ -113,7 +113,10 @@ export function FilterDialog({ site, view, change, filter, onClose }: Props) {
                         spellCheck={false}
                         required
                     />
-                    <ul className="-mx-2 h-56 overflow-y-auto" aria-label="Values of this period">
+                    <ul
+                        className="-mx-2 h-56 [@media(max-height:32rem)]:h-28 overflow-y-auto"
+                        aria-label="Values of this period"
+                    >
                         {values.slice(0, 50).map((row) => {
                             const value = row.dimensions[0];
                             return (
@@ -124,7 +127,9 @@ export function FilterDialog({ site, view, change, filter, onClose }: Props) {
                                         className="hover:bg-accent focus-visible:ring-ring flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11"
                                     >
                                         {dimension === 'country' && <span aria-hidden>{flag(value)}</span>}
-                                        <span className="min-w-0 flex-1 truncate">{valueName(dimension, value)}</span>
+                                        <span className="min-w-0 flex-1 truncate pointer-coarse:whitespace-normal pointer-coarse:wrap-anywhere">
+                                            {valueName(dimension, value)}
+                                        </span>
                                         <span className="text-muted-foreground tabular-nums">
                                             {formatMetric('visitors', row.metrics[0])}
                                         </span>
@@ -138,7 +143,9 @@ export function FilterDialog({ site, view, change, filter, onClose }: Props) {
                             </li>
                         )}
                     </ul>
-                    <Button type="submit">{filter ? 'Save filter' : 'Add filter'}</Button>
+                    <Button type="submit" className="sticky bottom-0">
+                        {filter ? 'Save filter' : 'Add filter'}
+                    </Button>
                 </form>
             </DialogContent>
         </Dialog>

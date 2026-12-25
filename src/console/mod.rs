@@ -198,8 +198,10 @@ async fn delete_site(
     let site = find_site(&domain).await?;
     let question = format!("Delete {} and all its data?", site.domain);
     if !force && !console.confirm(&question).default(false).await? {
-        console.info("Nothing changed.");
-        return Ok(());
+        return Err(laravel::Error::msg(format!(
+            "The site {} did not change. To delete it with no question, add --force.",
+            site.domain
+        )));
     }
     let domain = site.domain.clone();
     site.erase().await?;
@@ -208,14 +210,17 @@ async fn delete_site(
     Ok(())
 }
 
-/// Create a key for the Stats API and print it one time.
+/// Create a key for the API and print it one time.
 #[command("key:create")]
 async fn create_key(
     /// A name that tells you who uses the key.
     name: String,
     console: &mut Console,
 ) -> laravel::Result<()> {
-    let token = api_key::create(&name).await?;
+    if name.trim().is_empty() {
+        return Err(laravel::Error::msg("Give the key a name."));
+    }
+    let token = api_key::create(name.trim()).await?;
     console.line(token);
 
     Ok(())
@@ -263,7 +268,9 @@ async fn import_google(
     console: &mut Console,
 ) -> laravel::Result<()> {
     let site = find_site(&domain).await?;
-    let account = ServiceAccount::parse(&std::fs::read(key)?).map_err(laravel::Error::msg)?;
+    let content = std::fs::read(&key)
+        .map_err(|error| laravel::Error::msg(format!("Could not read {}: {error}.", key.display())))?;
+    let account = ServiceAccount::parse(&content).map_err(laravel::Error::msg)?;
     let id = queue::create_google(&site).await?;
     let message = queue::import_google(&site, id, &property, &account)
         .await?
@@ -284,7 +291,13 @@ async fn export_site(
 ) -> laravel::Result<()> {
     let site = find_site(&domain).await?;
     check_folder(&path)?;
-    let mut file = std::fs::File::create(&path)?;
+    if path.exists() {
+        return Err(laravel::Error::msg(format!(
+            "The file {} already exists.",
+            path.display()
+        )));
+    }
+    let mut file = std::fs::File::create_new(&path)?;
     let mut parts = std::pin::pin!(export::csv(site));
     while let Some(part) = parts.try_next().await? {
         file.write_all(&part)?;

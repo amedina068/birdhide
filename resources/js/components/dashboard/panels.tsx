@@ -37,7 +37,10 @@ function PanelFrame({ title, tabs, active, onChange, className, children }: Pane
         <section
             id={title.toLowerCase()}
             aria-labelledby={`${title}-title`}
-            className={cn('bg-card flex scroll-mt-20 flex-col gap-4 rounded-xl border p-5 shadow-xs', className)}
+            className={cn(
+                'bg-card flex min-w-0 scroll-mt-20 flex-col gap-4 rounded-xl border p-5 shadow-xs',
+                className,
+            )}
         >
             <div className="grid gap-3">
                 <h2 id={`${title}-title`} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
@@ -168,7 +171,7 @@ function Choice({
 }) {
     return (
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger size="sm" aria-label={label}>
+            <SelectTrigger size="sm" aria-label={label} className="max-w-full">
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -268,7 +271,7 @@ function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
 
     return (
         <>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
                 <Choice
                     label="Funnel"
                     options={funnels.map((funnel) => String(funnel.id))}
@@ -297,7 +300,7 @@ function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
                         return (
                             <li key={index}>
                                 <div className="mb-1 flex justify-between gap-4 text-sm">
-                                    <span className="truncate font-medium">
+                                    <span className="min-w-0 font-medium wrap-anywhere">
                                         {index + 1}. {step.goal}
                                     </span>
                                     <span className="tabular-nums">
