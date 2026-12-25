@@ -8,7 +8,7 @@ use crate::Visitor;
 async fn an_agent_reads_the_reports(app: Application) -> laravel::Result<()> {
     let site = Site::factory().create().await?;
     Visitor::new(&app, &site, 1).view("/pricing").await;
-    let token = api_key::create("agent").await?;
+    let token = api_key::create("agent", api_key::Scope::AllSites).await?;
     let send = async |method: &str, params: Value| -> Value {
         let response = app
             .post("/mcp")

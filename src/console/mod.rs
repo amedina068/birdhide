@@ -10,6 +10,7 @@ use crate::doctor::{self, Finding};
 use crate::google::ServiceAccount;
 use crate::http::handlers::{invitations, setup};
 use crate::import::queue;
+use crate::models::api_key::Scope;
 use crate::models::site::{is_domain, new_script_id, normalize_domain};
 use crate::models::user::Role;
 use crate::models::{Goal, Site, User, api_key};
@@ -216,12 +217,19 @@ async fn delete_site(
 async fn create_key(
     /// A name that tells you who uses the key.
     name: String,
+    /// The domain of the only site that the key can read. Without this option, the key reads all sites.
+    #[arg(long)]
+    site: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<()> {
     if name.trim().is_empty() {
         return Err(laravel::Error::msg("Give the key a name."));
     }
-    let token = api_key::create(name.trim()).await?;
+    let scope = match site {
+        Some(domain) => Scope::Site(find_site(&domain).await?.id),
+        None => Scope::AllSites,
+    };
+    let token = api_key::create(name.trim(), scope).await?;
     console.line(token);
 
     Ok(())

@@ -1,8 +1,26 @@
 use laravel::db;
 use sha2::{Digest, Sha256};
 
+use super::Site;
+
+/// What a key can read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scope {
+    AllSites,
+    Site(i64),
+}
+
+impl Scope {
+    pub fn has(self, site: &Site) -> bool {
+        match self {
+            Self::AllSites => true,
+            Self::Site(id) => id == site.id,
+        }
+    }
+}
+
 /// Store a new key and return its plain token. Only the hash is stored.
-pub async fn create(name: &str) -> laravel::Result<String> {
+pub async fn create(name: &str, scope: Scope) -> laravel::Result<String> {
     let known = db::query!("SELECT 1 FROM api_keys WHERE name = {name}")
         .scalar::<i64>()
         .await?;
@@ -15,20 +33,30 @@ pub async fn create(name: &str) -> laravel::Result<String> {
     let hash = hash(&token);
     let now = laravel::now().timestamp().as_second();
 
-    db::query!("INSERT INTO api_keys (name, token_hash, created_at) VALUES ({name}, {hash}, {now})")
-        .insert()
-        .await?;
+    let site_id = match scope {
+        Scope::AllSites => None,
+        Scope::Site(id) => Some(id),
+    };
+
+    db::query!(
+        "INSERT INTO api_keys (name, token_hash, created_at, site_id) VALUES ({name}, {hash}, {now}, {site_id})"
+    )
+    .insert()
+    .await?;
 
     Ok(token)
 }
 
-pub async fn exists(token: &str) -> laravel::Result<bool> {
+/// Returns `None` when the key does not exist.
+pub async fn scope(token: &str) -> laravel::Result<Option<Scope>> {
     let hash = hash(token);
-    let found = db::query!("SELECT 1 FROM api_keys WHERE token_hash = {hash}")
-        .scalar::<i64>()
+    let found: Vec<(Option<i64>,)> = db::query!("SELECT site_id FROM api_keys WHERE token_hash = {hash}")
+        .select_as()
         .await?;
 
-    Ok(found.is_some())
+    Ok(found
+        .first()
+        .map(|(site_id,)| site_id.map_or(Scope::AllSites, Scope::Site)))
 }
 
 /// Returns `false` when no key has this name.

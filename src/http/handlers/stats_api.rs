@@ -3,7 +3,8 @@
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::models::{Site, api_key};
+use crate::models::Site;
+use crate::models::api_key::{self, Scope};
 use crate::stats::{
     self,
     query::{self, Body},
@@ -18,9 +19,9 @@ pub async fn missing() -> Response {
 }
 
 pub async fn query(request: Request) -> laravel::Result<Response> {
-    if !allowed(&request).await? {
+    let Some(scope) = scope(&request).await? else {
         return Ok(error(StatusCode::UNAUTHORIZED, "The API key is missing or not valid."));
-    }
+    };
     let content = request.content().map_or(&[][..], |body| body);
     let body: Body = match serde_json::from_slice(content) {
         Ok(body) => body,
@@ -28,7 +29,7 @@ pub async fn query(request: Request) -> laravel::Result<Response> {
             return Ok(error(StatusCode::BAD_REQUEST, &query::explain(&reason)));
         }
     };
-    let site = match find(body.site.as_deref()).await? {
+    let site = match find(scope, body.site.as_deref()).await? {
         Ok(site) => site,
         Err(response) => return Ok(response),
     };
@@ -42,27 +43,28 @@ pub async fn query(request: Request) -> laravel::Result<Response> {
 }
 
 pub async fn sites(request: Request) -> laravel::Result<Response> {
-    if !allowed(&request).await? {
+    let Some(scope) = scope(&request).await? else {
         return Ok(error(StatusCode::UNAUTHORIZED, "The API key is missing or not valid."));
-    }
+    };
 
-    Ok(Json(json!({ "sites": site_list().await? })).into_response())
+    Ok(Json(json!({ "sites": site_list(scope).await? })).into_response())
 }
 
-pub async fn site_list() -> laravel::Result<Vec<Value>> {
+pub async fn site_list(scope: Scope) -> laravel::Result<Vec<Value>> {
     let sites = Site::query().order_by(Site::domain.asc()).get().await?;
 
     Ok(sites
         .iter()
+        .filter(|site| scope.has(site))
         .map(|site| json!({ "domain": site.domain, "timezone": site.timezone }))
         .collect())
 }
 
 pub async fn current_visitors(Params(domain): Params<String>, request: Request) -> laravel::Result<Response> {
-    if !allowed(&request).await? {
+    let Some(scope) = scope(&request).await? else {
         return Ok(error(StatusCode::UNAUTHORIZED, "The API key is missing or not valid."));
-    }
-    let site = match find(Some(&domain)).await? {
+    };
+    let site = match find(scope, Some(&domain)).await? {
         Ok(site) => site,
         Err(response) => return Ok(response),
     };
@@ -70,20 +72,22 @@ pub async fn current_visitors(Params(domain): Params<String>, request: Request) 
     Ok(Json(json!({ "visitors": stats::current_visitors(&site).await? })).into_response())
 }
 
-pub async fn allowed(request: &Request) -> laravel::Result<bool> {
+pub async fn scope(request: &Request) -> laravel::Result<Option<Scope>> {
     match request.bearer_token() {
-        Some(token) => api_key::exists(token).await,
-        None => Ok(false),
+        Some(token) => api_key::scope(token).await,
+        None => Ok(None),
     }
 }
 
-async fn find(domain: Option<&str>) -> laravel::Result<Result<Site, Response>> {
+/// A site that the key cannot read gets the answer of an unknown site.
+async fn find(scope: Scope, domain: Option<&str>) -> laravel::Result<Result<Site, Response>> {
     let Some(domain) = domain else {
         return Ok(Err(error(StatusCode::BAD_REQUEST, "The site is required.")));
     };
 
     Ok(Site::by_domain(domain)
         .await?
+        .filter(|site| scope.has(site))
         .ok_or_else(|| error(StatusCode::NOT_FOUND, &format!("The site {domain} does not exist."))))
 }
 

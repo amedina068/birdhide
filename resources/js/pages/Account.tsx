@@ -1,19 +1,27 @@
 import { Form, Head, router, usePage } from '@inertiajs/react';
+import { useId, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyBox } from '@/components/copy-box';
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/format';
 
 interface Props {
     /** Only an administrator gets the keys and the connection. */
-    keys?: { name: string; created_at: number }[];
+    keys?: { name: string; created_at: number; site: string | null }[];
+    /** The domains of the sites. */
+    sites?: string[];
     search?: { email: string } | null;
 }
 
-export default function Account({ keys, search }: Props) {
+/** A select item cannot have an empty value. A domain never has this text. */
+const ALL_SITES = '*';
+
+export default function Account({ keys, sites = [], search }: Props) {
     const { token } = usePage().flash;
 
     return (
@@ -26,7 +34,8 @@ export default function Account({ keys, search }: Props) {
                         <CardHeader>
                             <CardTitle>API keys</CardTitle>
                             <CardDescription>
-                                A key can read the reports of all sites with <code>POST /api/v1/query</code>.
+                                A key can read the reports of all sites, or of one site, with{' '}
+                                <code>POST /api/v1/query</code>.
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="grid grid-cols-1 gap-5">
@@ -41,7 +50,10 @@ export default function Account({ keys, search }: Props) {
                                     {keys.map((key) => (
                                         <li key={key.name} className="flex items-center gap-3 px-3 py-2 text-sm">
                                             <span className="min-w-0 flex-1 truncate font-medium">{key.name}</span>
-                                            <span className="text-muted-foreground">
+                                            <span className="text-muted-foreground truncate">
+                                                {key.site ?? 'All sites'}
+                                            </span>
+                                            <span className="text-muted-foreground max-sm:sr-only">
                                                 Created {formatDate(key.created_at)}
                                             </span>
                                             <ConfirmButton
@@ -63,8 +75,9 @@ export default function Account({ keys, search }: Props) {
                                 options={{ preserveScroll: true }}
                             >
                                 {({ errors, processing }) => (
-                                    <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start">
+                                    <div className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-start">
                                         <Field label="Name of the new key" name="name" required error={errors.name} />
+                                        <SiteSelect sites={sites} error={errors.site} />
                                         <Button type="submit" pending={processing} className="sm:mt-5">
                                             Create key
                                         </Button>
@@ -126,6 +139,37 @@ export default function Account({ keys, search }: Props) {
                 </Card>
             </div>
         </AppLayout>
+    );
+}
+
+/** The site that the new key can read. */
+function SiteSelect({ sites, error }: { sites: string[]; error?: string }) {
+    const id = useId();
+    const [site, setSite] = useState(ALL_SITES);
+
+    return (
+        <div className="grid gap-1.5">
+            <Label htmlFor={id}>It can read</Label>
+            <input type="hidden" name="site" value={site === ALL_SITES ? '' : site} />
+            <Select value={site} onValueChange={setSite}>
+                <SelectTrigger id={id} aria-invalid={!!error} className="w-full">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value={ALL_SITES}>All sites</SelectItem>
+                    {sites.map((domain) => (
+                        <SelectItem key={domain} value={domain}>
+                            {domain}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            {error && (
+                <p role="alert" className="text-destructive text-sm">
+                    {error}
+                </p>
+            )}
+        </div>
     );
 }
 

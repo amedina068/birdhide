@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- An API key can read only one site. The other sites do not exist for this key, also in the MCP server.
+- You can rename a segment.
+
+### Fixed
+
+- The settings page follows a change of the part after `#` in the address.
+
 ## [0.3.1] - 2026-12-25
 
 ### Security

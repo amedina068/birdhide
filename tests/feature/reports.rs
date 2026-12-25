@@ -64,6 +64,20 @@ async fn a_user_saves_and_deletes_a_segment(app: Application) -> laravel::Result
     save(json!([["country", "is", ["MX"]]])).await.assert_invalid(&["name"]);
 
     let segment = Segment::query().first().await?.expect("the segment exists");
+    let rename = async |site: &Site, name: &str| {
+        app.put(format!("/sites/{}/segments/{}", site.domain, segment.id))
+            .acting_as(&user)
+            .json(json!({ "name": name }))
+            .await
+    };
+    rename(&site, "North").await.assert_redirect();
+    rename(&site, "").await.assert_invalid(&["name"]);
+    let other = Site::factory().create().await?;
+    rename(&other, "South").await.assert_not_found();
+    assert_eq!(
+        Segment::query().first().await?.expect("the segment exists").name,
+        "North"
+    );
     app.delete(format!("{url}/{}", segment.id))
         .acting_as(&user)
         .await

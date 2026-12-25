@@ -9,7 +9,7 @@ With the API you can send events and read reports. The reports and their errors 
 | `GET /api/v1/sites` | List the sites | Yes |
 | `GET /api/v1/sites/<domain>/current` | Count the visitors of the last five minutes | Yes |
 
-An administrator creates an API key on the account page, or with `plume key:create <name>`. Send it in the header `Authorization: Bearer <key>`. A key can read all sites.
+An administrator creates an API key on the account page, or with `plume key:create <name>`. Send it in the header `Authorization: Bearer <key>`. A key can read all sites, or only one site: `plume key:create <name> --site example.com`. For a key of one site, the other sites do not exist.
 
 For a monitor, use `GET /up`. It answers `200` when the server operates.
 

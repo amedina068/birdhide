@@ -171,15 +171,15 @@ async fn a_deleted_key_stops_working(app: Application) -> laravel::Result<()> {
         .form(json!({ "name": "ci" }))
         .await
         .assert_redirect();
-    let token = api_key::create("other").await?;
-    assert!(api_key::exists(&token).await?);
+    let token = api_key::create("other", api_key::Scope::AllSites).await?;
+    assert!(api_key::scope(&token).await?.is_some());
 
     app.delete("/account/keys")
         .acting_as(&user)
         .json(json!({ "name": "other" }))
         .await
         .assert_redirect();
-    assert!(!api_key::exists(&token).await?);
+    assert!(api_key::scope(&token).await?.is_none());
 
     Ok(())
 }
@@ -191,6 +191,47 @@ async fn the_server_compresses_its_answers(app: Application) -> laravel::Result<
         .await
         .assert_ok()
         .assert_header("content-encoding", "gzip");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_key_of_one_site_does_not_read_the_other_sites(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let site = Site::factory().create().await?;
+    let other = Site::factory().create().await?;
+    app.post("/account/keys")
+        .acting_as(&user)
+        .form(json!({ "name": "wrong", "site": "missing.test" }))
+        .await
+        .assert_invalid(&["site"]);
+    let token = api_key::create("one", api_key::Scope::Site(site.id)).await?;
+
+    app.get("/api/v1/sites")
+        .token(&token)
+        .await
+        .assert_json(json!({ "sites": [{ "domain": site.domain, "timezone": site.timezone }] }));
+    let current = async |domain: &str| app.get(format!("/api/v1/sites/{domain}/current")).token(&token).await;
+    current(&site.domain).await.assert_ok();
+    current(&other.domain).await.assert_not_found();
+    app.post("/api/v1/query")
+        .token(&token)
+        .json(json!({ "site": other.domain, "metrics": ["visitors"], "period": "today" }))
+        .await
+        .assert_not_found();
+    let call = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "current-visitors", "arguments": { "site": other.domain } },
+    });
+    app.post("/mcp")
+        .token(&token)
+        .json(call)
+        .await
+        .assert_see("The site does not exist.");
+
+    // The key must not become a key for all sites.
+    site.erase().await?;
+    assert_eq!(api_key::scope(&token).await?, None);
 
     Ok(())
 }

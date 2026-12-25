@@ -216,7 +216,7 @@ async fn a_browser_on_another_site_can_send_events(app: Application) {
 
 #[laravel::test]
 async fn the_api_answers_errors_in_plain_words(app: Application) -> laravel::Result<()> {
-    let key = app::models::api_key::create("test").await?;
+    let key = app::models::api_key::create("test", app::models::api_key::Scope::AllSites).await?;
     let post = async |url: &str, body: &str| {
         app.post(url)
             .header("authorization", format!("Bearer {key}"))

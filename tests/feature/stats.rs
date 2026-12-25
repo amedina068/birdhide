@@ -196,7 +196,7 @@ async fn the_api_needs_a_key_and_a_valid_query(app: Application) -> laravel::Res
         .await
         .assert_unauthorized();
 
-    let token = api_key::create("test").await?;
+    let token = api_key::create("test", api_key::Scope::AllSites).await?;
     app.post("/api/v1/query").token(&token).json(&body).await.assert_ok();
     for bad in [
         json!({ "site": site.domain, "metrics": ["nope"], "period": "today" }),
@@ -229,7 +229,7 @@ async fn the_api_needs_a_key_and_a_valid_query(app: Application) -> laravel::Res
 #[laravel::test]
 async fn it_counts_the_current_visitors(app: Application) -> laravel::Result<()> {
     let site = Site::factory().create().await?;
-    let token = api_key::create("test").await?;
+    let token = api_key::create("test", api_key::Scope::AllSites).await?;
     Visitor::new(&app, &site, 1).view("/").await;
     app.travel(6.minutes());
     Visitor::new(&app, &site, 2).view("/").await;

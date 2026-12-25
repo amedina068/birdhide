@@ -61,6 +61,7 @@ pub fn routes(route: &mut Router) {
             route.post("/sites/{site}/funnels", funnels::store);
             route.delete("/sites/{site}/funnels/{id}", funnels::destroy);
             route.post("/sites/{site}/segments", segments::store);
+            route.put("/sites/{site}/segments/{id}", segments::update);
             route.delete("/sites/{site}/segments/{id}", segments::destroy);
 
             route.get("/sites/{site}/export", transfers::show);

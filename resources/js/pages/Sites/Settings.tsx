@@ -1,5 +1,5 @@
 import { Form, Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Plus, X } from 'lucide-react';
+import { ArrowLeft, Pencil, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyBox } from '@/components/copy-box';
@@ -56,6 +56,13 @@ export default function Settings({ site, goals, funnels, segments, app_url, send
     ];
     const [pane, setPane] = useState(() => window.location.hash.slice(1));
     const active = panes.some(([key]) => key === pane) ? pane : 'script';
+
+    // The person changed the part after `#` in the address, or used a link to another part of this page.
+    useEffect(() => {
+        const read = () => setPane(window.location.hash.slice(1));
+        window.addEventListener('hashchange', read);
+        return () => window.removeEventListener('hashchange', read);
+    }, []);
 
     function open(key: string) {
         setPane(key);
@@ -193,13 +200,19 @@ export default function Settings({ site, goals, funnels, segments, app_url, send
                                         key={segment.id}
                                         name={segment.name}
                                         action={
-                                            <ConfirmButton
-                                                name={`the segment ${segment.name}`}
-                                                title={`Delete the segment ${segment.name}?`}
-                                                description="Each person loses this saved set of filters."
-                                                action="Delete the segment"
-                                                url={`${url}/segments/${segment.id}`}
-                                            />
+                                            <>
+                                                <RenameSegment
+                                                    segment={segment}
+                                                    url={`${url}/segments/${segment.id}`}
+                                                />
+                                                <ConfirmButton
+                                                    name={`the segment ${segment.name}`}
+                                                    title={`Delete the segment ${segment.name}?`}
+                                                    description="Each person loses this saved set of filters."
+                                                    action="Delete the segment"
+                                                    url={`${url}/segments/${segment.id}`}
+                                                />
+                                            </>
                                         }
                                     />
                                 ))}
@@ -521,6 +534,53 @@ function DeleteSite({ domain, url }: { domain: string; url: string }) {
                 >
                     Delete the site and its data
                 </Button>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function RenameSegment({ segment, url }: { segment: { name: string }; url: string }) {
+    const [open, setOpen] = useState(false);
+    const { data, setData, put, processing, errors, resetAndClearErrors } = useForm({ name: segment.name });
+
+    function change(next: boolean) {
+        setOpen(next);
+        if (next) {
+            resetAndClearErrors();
+            setData('name', segment.name);
+        }
+    }
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        put(url, { preserveScroll: true, preserveState: true, onSuccess: () => setOpen(false) });
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={change}>
+            <DialogTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={`Rename the segment ${segment.name}`}>
+                    <Pencil />
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Rename the segment</DialogTitle>
+                    <DialogDescription>The filters do not change.</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submit} className="grid gap-4">
+                    <Field
+                        label="Name"
+                        value={data.name}
+                        onChange={(event) => setData('name', event.target.value)}
+                        maxLength={100}
+                        required
+                        error={errors.name}
+                    />
+                    <Button type="submit" pending={processing}>
+                        Rename
+                    </Button>
+                </form>
             </DialogContent>
         </Dialog>
     );

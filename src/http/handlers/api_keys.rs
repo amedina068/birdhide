@@ -5,13 +5,16 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::models::{User, api_key};
+use crate::models::api_key::{self, Scope};
+use crate::models::{Site, User};
 use crate::search;
 
 #[derive(Serialize, db::FromRow)]
 struct Key {
     name: String,
     created_at: i64,
+    /// The domain of its only site, or `None` for all sites.
+    site: Option<String>,
 }
 
 /// The account page. Only an administrator gets the server settings.
@@ -19,13 +22,17 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     if !user.is_admin() {
         return Ok(inertia::render("Account", props! {}));
     }
-    let keys: Vec<Key> = db::query!("SELECT name, created_at FROM api_keys ORDER BY name")
-        .select_as()
-        .await?;
+    let keys: Vec<Key> = db::query!(
+        "SELECT api_keys.name, api_keys.created_at, sites.domain AS site
+         FROM api_keys LEFT JOIN sites ON sites.id = api_keys.site_id ORDER BY api_keys.name"
+    )
+    .select_as()
+    .await?;
+    let sites: Vec<String> = user.sites().await?.into_iter().map(|site| site.domain).collect();
 
     Ok(inertia::render(
         "Account",
-        props! { keys, search => search::account().await? },
+        props! { keys, sites, search => search::account().await? },
     ))
 }
 
@@ -36,8 +43,17 @@ pub struct KeyName {
     name: String,
 }
 
+#[laravel::input]
+#[validate(authenticated)]
+pub struct NewKey {
+    #[validate(required, max_length(100))]
+    name: String,
+    /// The domain of the only site that the key can read. Empty means all sites.
+    site: Option<String>,
+}
+
 /// The plain token is in the flash data one time. After that, nobody can read it again.
-pub async fn store(Valid(input): Valid<KeyName>) -> laravel::Result<Redirect> {
+pub async fn store(Valid(input): Valid<NewKey>) -> laravel::Result<Redirect> {
     let name = &input.name;
     if db::query!("SELECT 1 FROM api_keys WHERE name = {name}")
         .scalar::<i64>()
@@ -46,7 +62,14 @@ pub async fn store(Valid(input): Valid<KeyName>) -> laravel::Result<Redirect> {
     {
         invalid!(name => "This key already exists.");
     }
-    inertia::flash("token", api_key::create(name).await?)?;
+    let scope = match input.site.as_deref().filter(|site| !site.is_empty()) {
+        None => Scope::AllSites,
+        Some(domain) => match Site::by_domain(domain).await? {
+            Some(site) => Scope::Site(site.id),
+            None => invalid!(site => "This site does not exist."),
+        },
+    };
+    inertia::flash("token", api_key::create(name, scope).await?)?;
 
     Ok(Redirect::back())
 }

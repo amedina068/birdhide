@@ -100,7 +100,7 @@ pub async fn query(app: &Application, site: &Site, body: Value) -> laravel::Resu
 }
 
 pub async fn report(app: &Application, site: &Site, mut body: Value) -> laravel::Result<Value> {
-    let token = api_key::create(&laravel::str::random(8)).await?;
+    let token = api_key::create(&laravel::str::random(8), api_key::Scope::AllSites).await?;
     body["site"] = json!(site.domain);
     let response = app.post("/api/v1/query").token(token).json(&body).await;
     response.assert_ok();

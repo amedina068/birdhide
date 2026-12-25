@@ -145,7 +145,7 @@ Run a command in the container, for example `docker exec plume plume site:add ex
 | `user:create` | Create an administrator, or change a password |
 | `site:add <domain>` | Add a site and print its script tag |
 | `site:list`, `site:delete <domain>` | List the sites, or delete a site and its data. In a script, add `--force`. |
-| `key:create <name>` | Create an API key |
+| `key:create <name>` | Create an API key. With `--site example.com`, the key can read only that site. |
 | `import:file`, `import:google`, `export` | Move data. See [Import and export](#import-and-export-on-the-command-line). |
 | `totals:build` | Build the daily and monthly totals now. The server also builds them in the background. |
 | `backup <path>` | Write a copy of the database. See [Backups](#backups). |
@@ -202,7 +202,7 @@ An administrator invites people on the page **People**. The page gives a link th
 | Editor | Reads the reports, and changes the settings, the imports and the exports of the selected sites |
 | Administrator | Has all sites, and manages the people, the sites, the API keys and Search Console |
 
-An API key can read all sites. Only an administrator can create one.
+An API key can read all sites, or only one site. Only an administrator can create one.
 
 ## Google Search Console
 
