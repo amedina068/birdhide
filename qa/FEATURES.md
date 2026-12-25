@@ -62,6 +62,7 @@ Each instance has three sites: `demo.example` with random visits of many days, `
 1. Select a row of a report. Expected: a filter for this value, and all reports use it.
 2. Add a filter by hand, change it, and remove it. Expected: the reports agree with the filters.
 3. As the editor, save the filters as a segment, and open it later. Expected: the same filters.
+4. Rename the segment in the settings of the site. Expected: the new name in the menu of segments.
 
 ### F07 Command menu
 
@@ -110,6 +111,8 @@ The import from Google Analytics needs a real key, so do not test it.
 1. Change the password with a wrong current password, then with the correct one. Expected: an error, then a success.
 2. As the administrator, create an API key. Expected: the page shows the key one time.
 3. Delete the key. Expected: requests with this key get `401`.
+4. Create a key for one site. Expected: with this key, the other sites do not exist.
+5. Turn on the two-step login, log out, and log in again. Expected: the login asks for a code. A recovery code works one time.
 
 ### F15 Tracking script and events API
 
