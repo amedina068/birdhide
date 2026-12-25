@@ -23,11 +23,15 @@ const DAY: i64 = 86_400;
 /// The events that one address can send in one minute. Many visitors can share an address.
 const MAX_PER_MINUTE: u32 = 1_200;
 
-/// The current minute, and the number of events of each address in it. It stays in memory only.
-static RECENT: Mutex<Option<(i64, HashMap<IpAddr, u32>)>> = Mutex::new(None);
+/// The networks that the server counts separately. The other networks of the same minute share one limit.
+const MAX_NETWORKS: usize = 50_000;
 
-/// Count an event. Returns `false` when the address sent too many events in this minute.
-pub fn accepts(ip: IpAddr) -> bool {
+/// The current minute, and the number of events of each network in it. It stays in memory only.
+static RECENT: Mutex<Option<(i64, HashMap<String, u32>)>> = Mutex::new(None);
+
+/// Count an event. Returns `false` when the network sent too many events in this minute. A network is one IPv4 address
+/// or one IPv6 `/64`, because one computer can use each address of a `/64`.
+pub fn accepts(network: String) -> bool {
     let minute = laravel::now().timestamp().as_second() / 60;
     let Ok(mut recent) = RECENT.lock() else {
         return true;
@@ -36,7 +40,10 @@ pub fn accepts(ip: IpAddr) -> bool {
         Some(current) if current.0 == minute => current,
         _ => recent.insert((minute, HashMap::new())),
     };
-    let count = counts.entry(ip).or_default();
+    let is_known = counts.len() < MAX_NETWORKS || counts.contains_key(&network);
+    let count = counts
+        .entry(if is_known { network } else { String::new() })
+        .or_default();
     *count += 1;
 
     *count <= MAX_PER_MINUTE
@@ -55,7 +62,8 @@ pub async fn record(request: &Request, payload: &Payload) -> laravel::Result<Out
         return Ok(Outcome::Dropped("bot"));
     }
 
-    let ip = client_ip(request);
+    // The framework ignores each address that a trusted proxy did not see. A client can write the other addresses.
+    let ip = request.ip();
     let mut outcome = Outcome::Dropped("unknown-site");
     for domain in &payload.domains {
         let Some(site) = Site::by_domain(domain).await? else {
@@ -73,19 +81,6 @@ pub async fn record(request: &Request, payload: &Payload) -> laravel::Result<Out
     }
 
     Ok(outcome)
-}
-
-/// The address of the visitor. A site can send its events through its own server, so the first forwarded address
-/// has priority over the address that Cloudflare saw. Laravel removes `X-Forwarded-For` unless a trusted proxy sent it.
-pub fn client_ip(request: &Request) -> IpAddr {
-    let header = |name: &str| -> Option<IpAddr> {
-        let value = request.header(name)?.split(',').next()?.trim();
-        value.trim_matches(['[', ']']).parse().ok()
-    };
-
-    header("x-forwarded-for")
-        .or_else(|| header("cf-connecting-ip"))
-        .unwrap_or_else(|| request.ip())
 }
 
 struct NewVisit {

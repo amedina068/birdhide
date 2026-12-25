@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- A guest of a public site cannot stop the reports of the other people. The guests have two of their own turns, and a query has a limit of page goals and dimensions.
+- A client cannot select the address that the event limit and the visitor ID use. Plume reads only the addresses that a trusted proxy saw. Cloudflare is a trusted proxy by default.
+- An import stops at a row with more than 1 MB. Before, a small ZIP file could use all the memory. A site can have three open uploads.
+- A very large number of days in a period gets a clear error.
+- The login has a limit for each client, also when it tries many accounts.
+- A new password ends the open link for a new password.
+- A session ends after 90 days, not after 400 days.
+- The guests of a public site do not get the names and the filters of the segments.
+- An imported page cannot make a link to another host.
+- The MCP server tells the agent that the names come from visitors. The email reports shorten long names.
+- The container has no Linux capabilities, and the automatic HTTPS sends the HSTS header.
+
+### Changed
+
+- If your own server sends the events of the visitors, add its address to `TRUSTED_PROXIES`. See [docs/api.md](docs/api.md#store-an-event).
+
 ## [0.3.0] - 2026-12-25
 
 ### Changed

@@ -12,6 +12,10 @@ services:
             MAIL_MAILER: ${MAIL_MAILER:-log}
             MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-plume@example.com}
             RESEND_API_KEY: ${RESEND_API_KEY:-}
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
         volumes:
             - plume:/data
 

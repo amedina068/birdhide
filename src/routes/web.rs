@@ -17,7 +17,10 @@ pub const REPORT_TIME: Duration = Duration::from_secs(120);
 pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", sessions::create);
-        route.post("/login", sessions::store);
+        // Each password needs a slow calculation. The limit of the handler counts each email separately.
+        route
+            .post("/login", sessions::store)
+            .middleware(Throttle::per_minute(20).bucket("login"));
         route.get("/setup", setup::create);
         route.post("/setup", setup::store);
     });
@@ -25,11 +28,14 @@ pub fn routes(route: &mut Router) {
     // These handlers also serve the guests of a public site, so they do their own check.
     route.get("/sites/{site}", sites::show);
     route.get("/sites/{site}/current", reports::current);
-    route.middleware(Timeout::after(REPORT_TIME)).group(|route| {
-        route.post("/sites/{site}/query", reports::show);
-        route.post("/sites/{site}/properties", reports::properties);
-        route.post("/sites/{site}/funnels/{id}", reports::funnel);
-    });
+    route
+        .middleware(Timeout::after(REPORT_TIME))
+        .middleware(Throttle::per_minute(300).bucket("reports"))
+        .group(|route| {
+            route.post("/sites/{site}/query", reports::show);
+            route.post("/sites/{site}/properties", reports::properties);
+            route.post("/sites/{site}/funnels/{id}", reports::funnel);
+        });
 
     // A link works with or without a session. The token is the permission.
     route.get("/invitations/{token}", invitations::show);

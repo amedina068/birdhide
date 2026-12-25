@@ -8,7 +8,7 @@ use laravel::time::tz::TimeZone;
 
 use crate::doctor::{self, Finding};
 use crate::google::ServiceAccount;
-use crate::http::handlers::setup;
+use crate::http::handlers::{invitations, setup};
 use crate::import::queue;
 use crate::models::site::{is_domain, new_script_id, normalize_domain};
 use crate::models::user::Role;
@@ -114,6 +114,7 @@ async fn create_user(
             password: password.as_str()
         })
         .await?;
+        invitations::revoke(&email).await?;
         console.info("Password changed.");
     } else {
         create!(User {

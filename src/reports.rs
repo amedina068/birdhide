@@ -146,7 +146,8 @@ async fn build(site: &Site, title: &str, first: Date, last: Date) -> laravel::Re
             .into_iter()
             .map(|row| {
                 let visitors = row.metrics.first().and_then(Value::as_i64).unwrap_or(0);
-                (row.dimensions.concat(), visitors)
+                // A visitor can write each text here. A short text has no space for a false message.
+                (row.dimensions.concat().chars().take(60).collect(), visitors)
             })
             .collect();
         lists.push(List { name, rows });

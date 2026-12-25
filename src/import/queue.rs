@@ -63,6 +63,18 @@ pub async fn find(site: &Site, id: i64) -> laravel::Result<Option<Import>> {
     .await
 }
 
+/// The imports of a site that keep a file on the disk.
+pub async fn open_files(site: &Site) -> laravel::Result<i64> {
+    let id = site.id;
+    let count = db::query!(
+        "SELECT COUNT(*) FROM imports WHERE site_id = {id} AND file <> '' AND status NOT IN ('done', 'failed', 'deleting')"
+    )
+    .scalar()
+    .await?;
+
+    Ok(count.unwrap_or(0))
+}
+
 /// Start an import with an uploaded file. The user controls the original name, so the file gets a random name.
 pub async fn create_upload(site: &Site, name: &str, size: i64) -> laravel::Result<i64> {
     create(site, name, &new_script_id(), size, "uploading").await

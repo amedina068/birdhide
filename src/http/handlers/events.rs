@@ -13,7 +13,7 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
             .into_response());
     }
 
-    if !ingest::accepts(ingest::client_ip(&request)) {
+    if !ingest::accepts(request.ip_network()) {
         return Ok("Too many events."
             .with_status(StatusCode::TOO_MANY_REQUESTS)
             .with_header("retry-after", "60")

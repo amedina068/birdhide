@@ -5,11 +5,15 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::range::{Range, Unit};
+use crate::models::goal::visited_path;
 
 const MAX_ROWS: usize = 10_000;
 /// The limits of one query. A guest of a public site can send queries too.
 const MAX_FILTER_PARTS: usize = 300;
 const MAX_INTERVALS: i64 = 50_000;
+/// A query by goal reads the events one time for each page goal.
+const MAX_PAGE_GOALS: usize = 20;
+const MAX_DIMENSIONS: usize = 10;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -312,6 +316,19 @@ impl Filter {
         }
     }
 
+    fn page_goals(&self) -> usize {
+        match self {
+            Self::And(filters) | Self::Or(filters) => filters.iter().map(Self::page_goals).sum(),
+            Self::Not(filter) => filter.page_goals(),
+            Self::Match {
+                dimension: Dimension::Goal,
+                values,
+                ..
+            } => values.iter().filter(|value| visited_path(value).is_some()).count(),
+            Self::Match { .. } => 0,
+        }
+    }
+
     pub fn uses(&self, test: impl Fn(&Dimension) -> bool) -> bool {
         let mut found = Vec::new();
         self.dimensions(&mut found);
@@ -370,6 +387,9 @@ impl Body {
         if self.sort.len() > self.metrics.len() + self.by.len() {
             return Err("The query has too many sort columns.".to_owned());
         }
+        if dimensions.len() > MAX_DIMENSIONS {
+            return Err(format!("The query can have {MAX_DIMENSIONS} dimensions."));
+        }
         for dimension in &dimensions {
             if let Dimension::Time(unit) = dimension
                 && (range.end - range.start) / unit.seconds() > MAX_INTERVALS
@@ -378,6 +398,9 @@ impl Body {
             }
         }
         let filters: Vec<Filter> = self.filters.iter().map(Filter::parse).collect::<Result<_, _>>()?;
+        if filters.iter().map(Filter::page_goals).sum::<usize>() > MAX_PAGE_GOALS {
+            return Err(format!("The filters can have {MAX_PAGE_GOALS} page goals."));
+        }
 
         let no_visit = dimensions
             .iter()

@@ -31,7 +31,7 @@ curl -i https://stats.example.com/api/v1/events \
 | `props` | An object with a maximum of 30 properties and 8000 bytes. A name can have 300 bytes and a value can have 2000 bytes. Plume ignores lists and objects in it. |
 | `interactive` | `false` for an event that is not an action of the visitor. The visit then stays a bounce. |
 
-If your server sends the event, send the `User-Agent` and the address of the visitor. Without them, all visitors look like one visitor. Plume accepts `X-Forwarded-For` only from the networks in `TRUSTED_PROXIES`.
+If your server sends the event, send the `User-Agent` and the address of the visitor. Without them, all visitors look like one visitor. Plume uses the last address in `X-Forwarded-For` that is not in `TRUSTED_PROXIES`. Thus, add the address of your server to `TRUSTED_PROXIES`, and keep the networks of your proxies in it. The automatic HTTPS of `APP_DOMAIN` ignores this header from your server, so use another proxy for this function.
 
 The answer to a valid event is `202`. If Plume did not store the event, the header `x-plume-drop-reason` tells you why:
 

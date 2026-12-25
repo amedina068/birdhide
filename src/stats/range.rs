@@ -62,11 +62,16 @@ impl Range {
                 "year" => (today.first_of_year(), today),
                 "all" => (earliest.unwrap_or(today).min(today), today),
                 period => {
-                    if let Some(months) = period.strip_suffix("mo").and_then(|count| count.parse::<i64>().ok()) {
+                    // A span with a larger number stops the request with a panic.
+                    let count = |suffix: &str| -> Option<i64> {
+                        let count = period.strip_suffix(suffix)?.parse().ok()?;
+                        (0..=100_000).contains(&count).then_some(count)
+                    };
+                    if let Some(months) = count("mo") {
                         let month = today.first_of_month();
                         let first = month.checked_sub(months.months()).map_err(|_| invalid())?;
                         (first, month.yesterday().map_err(|_| invalid())?)
-                    } else if let Some(days) = period.strip_suffix('d').and_then(|count| count.parse::<i64>().ok()) {
+                    } else if let Some(days) = count("d") {
                         (back(days)?, back(1)?)
                     } else {
                         (

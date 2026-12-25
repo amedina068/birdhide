@@ -23,6 +23,9 @@ pub async fn index(site: Site) -> laravel::Result<Json<Vec<Import>>> {
     Ok(Json(queue::latest(&site).await?))
 }
 
+/// A file can have 10 GB, so a site cannot start uploads without a limit.
+const MAX_FILES: i64 = 3;
+
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NewImport {
@@ -37,6 +40,9 @@ pub async fn store(site: Site, Valid(input): Valid<NewImport>) -> laravel::Resul
     let name = input.name.to_lowercase();
     if !name.ends_with(".zip") && !name.ends_with(".csv") {
         invalid!(name => "The file must be a ZIP file or a CSV file.");
+    }
+    if queue::open_files(&site).await? >= MAX_FILES {
+        invalid!(name => "This site already has three imports that are not complete. Wait for them, or delete them.");
     }
     let id = queue::create_upload(&site, &input.name, input.size).await?;
 

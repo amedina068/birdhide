@@ -136,10 +136,14 @@ pub async fn show(Params(domain): Params<String>, auth: Auth<User>) -> laravel::
         None => Vec::new(),
     };
     let app_url = laravel::config().app.url.to_string();
+    let is_member = match &user {
+        Some(user) => user.has_site(site.id).await?,
+        None => false,
+    };
     let (can_edit, has_searches) = match user {
         Some(user) => (
             user.can(SitePolicy::update, &site).await?,
-            user.has_site(site.id).await? && search::is_connected().await?,
+            is_member && search::is_connected().await?,
         ),
         None => (false, false),
     };
@@ -151,12 +155,14 @@ pub async fn show(Params(domain): Params<String>, auth: Auth<User>) -> laravel::
         .into_iter()
         .map(|funnel| serde_json::json!({ "id": funnel.id, "name": funnel.name }))
         .collect();
+    // The name or the filter of a segment can have the name of a customer. The guests of a public site do not get it.
     let segments: Vec<serde_json::Value> = Segment::query()
         .filter(Segment::site_id.eq(site.id))
         .order_by(Segment::name.asc())
         .get()
         .await?
         .into_iter()
+        .filter(|_| is_member)
         .map(|segment| serde_json::json!({ "id": segment.id, "name": segment.name, "filters": segment.filters }))
         .collect();
     let first_day = stats::first_day(&site).await?;

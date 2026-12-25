@@ -130,7 +130,7 @@ The script `birdhide.js` does not exist. Change the script tag to `plume.js`. Th
 | `BACKUP_KEEP` | The number of daily backups. The default is 7. Each backup is a full copy of the database. |
 | `IMPORT_DIR` | The folder of the uploaded files that wait for their import. The default is `/data/imports`. |
 | `GEOIP_DB` | The path of a location database. See [Locations](#locations). |
-| `TRUSTED_PROXIES` | The proxies that can set `X-Forwarded-For`. By default, the private networks. |
+| `TRUSTED_PROXIES` | The networks of the proxies that can set `X-Forwarded-For`, divided by commas. By default, the private networks and Cloudflare. A new value replaces this list. |
 
 For `install.sh`, put them in a file and set `PLUME_ENV_FILE` to its path.
 

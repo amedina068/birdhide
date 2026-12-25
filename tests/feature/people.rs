@@ -192,12 +192,71 @@ async fn a_guest_cannot_send_a_query_without_limits(app: Application) -> laravel
         json!({ "metrics": ["visitors", "visitors"], "period": "today" }),
         json!({ "metrics": ["visitors"], "period": ["0001-01-01", "9999-12-31"], "by": ["minute"] }),
         json!({ "metrics": ["visitors"], "period": "today", "filters": [["goal", "is", many]] }),
+        json!({ "metrics": ["visitors"], "period": "today", "filters": [{ "any": [["goal", "is", many[..21]]] }] }),
+        json!({ "metrics": ["visitors"], "period": "today", "by": (0..11).map(|index| format!("prop:{index}")).collect::<Vec<_>>() }),
+        json!({ "metrics": ["visitors"], "period": "999999999d" }),
+        json!({ "metrics": ["visitors"], "period": "999999999mo" }),
+        json!({ "metrics": ["visitors"], "period": "-5d" }),
     ] {
         app.post(format!("/sites/{}/query", site.domain))
             .json(body)
             .await
             .assert_bad_request();
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_guest_does_not_get_the_segments(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let site = Site::factory().public().create().await?;
+    app.post(format!("/sites/{}/segments", site.domain))
+        .acting_as(&admin)
+        .json(json!({ "name": "Secret customer", "filters": [["country", "is", ["MX"]]] }))
+        .await
+        .assert_redirect();
+
+    let page = format!("/sites/{}", site.domain);
+    app.get(&page).acting_as(&admin).await.assert_see("Secret customer");
+    app.post("/logout").acting_as(&admin).await.assert_redirect();
+    app.get(&page).await.assert_ok().assert_dont_see("Secret customer");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_password_ends_the_open_link(app: Application) -> laravel::Result<()> {
+    let ben = User::factory().role(Role::Editor).create().await?;
+    let link = invitations::invite(&ben.email, Role::Editor, true, &[]).await?;
+    let path = link.strip_prefix("http://localhost").expect("a local address");
+
+    let form = json!({
+        "current_password": "password", "password": "a-new-password", "password_confirmation": "a-new-password",
+    });
+    app.put("/account/password")
+        .acting_as(&ben)
+        .json(form)
+        .await
+        .assert_redirect();
+    app.get(path).await.assert_see_html(r#""email":null"#);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn one_client_cannot_try_many_accounts(app: Application) -> laravel::Result<()> {
+    let attempt = async |index: usize| {
+        app.post("/login")
+            .form(json!({ "email": format!("user{index}@example.com"), "password": "wrong-password" }))
+            .await
+            .status()
+            .as_u16()
+    };
+    for index in 0..20 {
+        assert_ne!(attempt(index).await, 429);
+    }
+    assert_eq!(attempt(20).await, 429);
 
     Ok(())
 }

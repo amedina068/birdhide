@@ -160,26 +160,34 @@ async fn it_drops_bots_and_unknown_sites(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
-async fn the_forwarded_address_identifies_the_visitor(app: Application) -> laravel::Result<()> {
+async fn a_client_cannot_select_its_address(app: Application) -> laravel::Result<()> {
     let site = Site::factory().create().await?;
-    let send = async |peer: [u8; 4], forwarded: &str, country: &str| {
+    let send = async |peer: [u8; 4], forwarded: &str, connecting: &str| {
         let body = json!({ "name": "pageview", "url": "https://a.test/", "site": site.domain });
         app.post("/api/v1/events")
             .with_ip(peer)
             .header("user-agent", CHROME)
             .header("x-forwarded-for", forwarded)
-            .header("cf-connecting-ip", "198.51.100.1")
-            .header("cf-ipcountry", country)
+            .header("cf-connecting-ip", connecting)
+            .header("cf-ipcountry", "MX")
             .body(body.to_string())
             .await
             .assert_accepted();
     };
-    // Trusted proxy: two visitors. The second address is the one that Cloudflare saw, so its country is known.
-    send([127, 0, 0, 1], "203.0.113.5", "US").await;
-    send([127, 0, 0, 1], "198.51.100.1", "MX").await;
+    // One client with a direct connection.
+    send([203, 0, 113, 5], "192.0.2.1", "192.0.2.1").await;
+    send([203, 0, 113, 5], "192.0.2.2", "192.0.2.2").await;
+    // The same client behind a proxy that adds the address at the end.
+    send([127, 0, 0, 1], "192.0.2.3, 203.0.113.5", "192.0.2.3").await;
+    // One visitor behind Cloudflare, with a direct connection and with one more proxy.
+    send([172, 64, 0, 1], "192.0.2.4, 198.51.100.1", "198.51.100.1").await;
+    send([127, 0, 0, 1], "192.0.2.5, 198.51.100.1, 172.64.0.1", "198.51.100.1").await;
 
-    let body = json!({ "metrics": ["visitors"], "period": "today", "by": ["country"] });
-    assert_eq!(query(&app, &site, body).await?, json!([["(not set)", 1], ["MX", 1]]));
+    let body = json!({ "metrics": ["visitors", "pageviews"], "period": "today", "by": ["country"] });
+    assert_eq!(
+        query(&app, &site, body).await?,
+        json!([["(not set)", 1, 3], ["MX", 1, 2]])
+    );
 
     Ok(())
 }

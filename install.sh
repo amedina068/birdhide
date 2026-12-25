@@ -81,7 +81,8 @@ main() {
         previous=birdhide
     fi
 
-    local arguments=(run --detach --name "$container" --restart unless-stopped --volume "$volume:/data")
+    local arguments=(run --detach --name "$container" --restart unless-stopped --volume "$volume:/data"
+        --cap-drop ALL --security-opt no-new-privileges)
     local url
     if [[ -n "$domain" && "$proxy" == false ]]; then
         url="https://$domain"

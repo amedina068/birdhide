@@ -331,3 +331,44 @@ fn google(request: &Request) -> Value {
 
     json!({ "rows": rows, "rowCount": rows.len() })
 }
+
+/// The compressed file is small, but the reader must not keep its only row in memory.
+#[laravel::test]
+async fn an_import_stops_at_a_very_long_row(_app: Application) -> laravel::Result<()> {
+    let site = Site::factory().create().await?;
+    let folder = std::env::temp_dir().join(format!("plume-{}", laravel::str::random(12)));
+    std::fs::create_dir_all(&folder)?;
+    let file = folder.join("export.zip");
+    let mut archive = zip::ZipWriter::new(std::fs::File::create(&file)?);
+    archive
+        .start_file("imported_pages.csv", SimpleFileOptions::default())
+        .expect("a zip entry");
+    archive.write_all(b"date,page,visitors\n2026-01-01,\"")?;
+    archive.write_all(&vec![b'a'; 3 * 1024 * 1024])?;
+    archive.write_all(b"\",1\n")?;
+    archive.finish().expect("a zip file");
+
+    let result = queue::import_file(&site, &file, "export.zip").await?;
+    std::fs::remove_dir_all(&folder)?;
+    assert!(result.expect_err("a message").contains("more than 1 MB"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_site_has_a_limit_of_open_uploads(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let site = Site::factory().create().await?;
+    let start = async || {
+        app.post(format!("/sites/{}/imports", site.domain))
+            .acting_as(&user)
+            .json(json!({ "name": "export.zip", "size": 10 }))
+            .await
+    };
+    for _ in 0..3 {
+        start().await.assert_ok();
+    }
+    start().await.assert_invalid(&["name"]);
+
+    Ok(())
+}

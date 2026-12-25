@@ -1,3 +1,4 @@
+use laravel::stream::TryStreamExt;
 use serde::Serialize;
 
 use super::query::Query;
@@ -39,7 +40,9 @@ pub async fn run(site: &Site, funnel: &Funnel, query: &Query) -> laravel::Result
 
     let mut reached = vec![0; steps.len()];
     let mut progress = (None, 0);
-    for row in sql.select().await? {
+    // The events of a large site do not fit in the memory.
+    let mut rows = sql.cursor()?;
+    while let Some(row) = rows.try_next().await? {
         let visitor: i64 = row.try_get(0)?;
         let (name, path): (String, String) = (row.try_get(1)?, row.try_get(2)?);
         if progress.0 != Some(visitor) {

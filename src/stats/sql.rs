@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use laravel::db::{self, Row};
+use laravel::stream::Stream;
 use laravel::task;
 
 use super::query::{Dimension, Filter};
@@ -64,6 +65,11 @@ impl Sql {
 
     pub async fn select(self) -> laravel::Result<Vec<Row>> {
         self.statement()?.select().await
+    }
+
+    /// The rows one by one.
+    pub fn cursor(self) -> laravel::Result<impl Stream<Item = laravel::Result<Row>> + Send + Unpin> {
+        Ok(self.statement()?.cursor())
     }
 
     pub async fn insert(self) -> laravel::Result<()> {

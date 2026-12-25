@@ -12,8 +12,8 @@ pub(crate) mod sql;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use laravel::db;
 use laravel::time::civil::Date;
+use laravel::{db, task};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, SemaphorePermit};
@@ -111,6 +111,22 @@ static TURNS: Semaphore = Semaphore::const_new(4);
 
 pub(crate) async fn turn() -> laravel::Result<SemaphorePermit<'static>> {
     Ok(TURNS.acquire().await?)
+}
+
+/// The reports that guests can read at the same time. The people with an account always have the other turns.
+static GUEST_TURNS: Semaphore = Semaphore::const_new(2);
+
+/// Do the work of a guest of a public site. It continues without the request, because SQLite does not stop a statement
+/// when the request ends. Thus, the turn is free only when the database is free.
+pub async fn for_guest<T: Send + 'static>(
+    work: impl Future<Output = laravel::Result<T>> + Send + 'static,
+) -> laravel::Result<T> {
+    let turn = GUEST_TURNS.acquire().await?;
+    task::spawn(async move {
+        let _turn = turn;
+        work.await
+    })
+    .await?
 }
 
 /// The outer error is a fault of the server. The inner error is a fault in the query, for a `400` response.

@@ -104,6 +104,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 # The image
 ############################################
 FROM ${CADDY_IMAGE} AS caddy
+# The file has a capability for the ports under 1024. A container without capabilities cannot run such a file.
+RUN setcap -r /usr/bin/caddy
 
 FROM ${RUNTIME_IMAGE} AS app
 

@@ -15,7 +15,9 @@ pub async fn show(site: Site, auth: Auth<User>, request: Request) -> laravel::Re
         Err(response) => return Ok(response),
     };
 
-    Ok(match stats::run(&site, body).await? {
+    let run = async move { stats::run(&site, body).await };
+
+    Ok(match for_reader(&auth, run).await? {
         Ok(report) => Json(report).into_response(),
         Err(message) => invalid(&message),
     })
@@ -35,8 +37,15 @@ pub async fn properties(site: Site, auth: Auth<User>, request: Request) -> larav
         Err(response) => return Ok(response),
     };
 
-    Ok(match stats::prepare(&site, body).await? {
-        Ok(query) => Json(stats::property_names(&site, &query).await?).into_response(),
+    let run = async move {
+        Ok(match stats::prepare(&site, body).await? {
+            Ok(query) => Ok(stats::property_names(&site, &query).await?),
+            Err(message) => Err(message),
+        })
+    };
+
+    Ok(match for_reader(&auth, run).await? {
+        Ok(names) => Json(names).into_response(),
         Err(message) => invalid(&message),
     })
 }
@@ -61,8 +70,15 @@ pub async fn funnel(
         Err(response) => return Ok(response),
     };
 
-    Ok(match stats::prepare(&site, body).await? {
-        Ok(query) => Json(funnel::run(&site, &funnel, &query).await?).into_response(),
+    let run = async move {
+        Ok(match stats::prepare(&site, body).await? {
+            Ok(query) => Ok(funnel::run(&site, &funnel, &query).await?),
+            Err(message) => Err(message),
+        })
+    };
+
+    Ok(match for_reader(&auth, run).await? {
+        Ok(steps) => Json(steps).into_response(),
         Err(message) => invalid(&message),
     })
 }
@@ -100,6 +116,17 @@ pub async fn searches(
         }
         Err(message) => invalid(&message),
     })
+}
+
+async fn for_reader<T: Send + 'static>(
+    auth: &Auth<User>,
+    work: impl Future<Output = laravel::Result<T>> + Send + 'static,
+) -> laravel::Result<T> {
+    if auth.user().await?.is_none() {
+        return stats::for_guest(work).await;
+    }
+
+    work.await
 }
 
 fn body(request: &Request) -> Result<Body, Response> {

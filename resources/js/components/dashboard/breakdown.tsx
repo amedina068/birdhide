@@ -11,8 +11,6 @@ import { cn } from '@/lib/utils';
 import { Failure } from './failure';
 import { Mark } from './mark';
 
-const EMPTY = ['Direct / None', '(not set)', '(none)'];
-
 export interface PanelProps {
     site: Site;
     view: View;
@@ -183,7 +181,8 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                         >
                                             {page ? <Path text={name} /> : name}
                                         </button>
-                                        {page && !EMPTY.includes(value) && (
+                                        {/* An imported value such as `@other.example` makes a link to another host. */}
+                                        {page && value.startsWith('/') && (
                                             <a
                                                 href={`https://${site.domain}${value}`}
                                                 target="_blank"

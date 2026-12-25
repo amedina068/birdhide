@@ -17,7 +17,7 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_auth(|auth, _| {
-            auth.session::<model::Users<User>>();
+            auth.session::<model::Users<User>>().remember_for(90.days());
         })
         .with_routing(|routing, _| {
             routing
