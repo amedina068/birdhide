@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - An API key can read only one site. The other sites do not exist for this key, also in the MCP server.
+- The login can have a second step: a code from an authenticator app. Each person turns it on in the account page and gets eight recovery codes.
 - You can rename a segment.
 
 ### Fixed

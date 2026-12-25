@@ -143,6 +143,7 @@ Run a command in the container, for example `docker exec plume plume site:add ex
 | `setup:url` | Print the URL of the setup page |
 | `doctor` | Examine the installation and print the problems |
 | `user:create` | Create an administrator, or change a password |
+| `user:one-step <email>` | Turn off the two-step login of a user who lost the phone and the recovery codes |
 | `site:add <domain>` | Add a site and print its script tag |
 | `site:list`, `site:delete <domain>` | List the sites, or delete a site and its data. In a script, add `--force`. |
 | `key:create <name>` | Create an API key. With `--site example.com`, the key can read only that site. |
@@ -201,6 +202,8 @@ An administrator invites people on the page **People**. The page gives a link th
 | Viewer | Reads the reports of the selected sites |
 | Editor | Reads the reports, and changes the settings, the imports and the exports of the selected sites |
 | Administrator | Has all sites, and manages the people, the sites, the API keys and Search Console |
+
+Each person can turn on the two-step login in the account page. Then the login asks for a code from an authenticator app.
 
 An API key can read all sites, or only one site. Only an administrator can create one.
 

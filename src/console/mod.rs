@@ -15,7 +15,7 @@ use crate::models::site::{is_domain, new_script_id, normalize_domain};
 use crate::models::user::Role;
 use crate::models::{Goal, Site, User, api_key};
 use crate::stats::rollup;
-use crate::{backup, demo, export};
+use crate::{backup, demo, export, two_factor};
 
 /// Print the URL of the page that creates the first user.
 #[command("setup:url")]
@@ -128,6 +128,23 @@ async fn create_user(
         .await?;
         console.info("User created.");
     }
+
+    Ok(())
+}
+
+/// Turn off the second step of the login of a user. Use it when the person lost the phone and the recovery codes.
+#[command("user:one-step")]
+async fn one_step(
+    /// The email of the user.
+    email: String,
+    console: &mut Console,
+) -> laravel::Result<()> {
+    let email = email.trim().to_lowercase();
+    let Some(user) = User::query().filter(User::email.eq(&email)).first().await? else {
+        return Err(laravel::Error::msg(format!("The user {email} does not exist.")));
+    };
+    two_factor::stop(&user).await?;
+    console.info("The login of this user has one step now.");
 
     Ok(())
 }

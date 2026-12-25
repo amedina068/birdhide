@@ -7,10 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { TwoFactor } from '@/components/two-factor';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/format';
 
 interface Props {
+    /** The login has a second step. */
+    two_factor: boolean;
     /** Only an administrator gets the keys and the connection. */
     keys?: { name: string; created_at: number; site: string | null }[];
     /** The domains of the sites. */
@@ -21,7 +24,7 @@ interface Props {
 /** A select item cannot have an empty value. A domain never has this text. */
 const ALL_SITES = '*';
 
-export default function Account({ keys, sites = [], search }: Props) {
+export default function Account({ two_factor, keys, sites = [], search }: Props) {
     const { token } = usePage().flash;
 
     return (
@@ -88,6 +91,7 @@ export default function Account({ keys, sites = [], search }: Props) {
                     </Card>
                 )}
                 {keys && <SearchConsole account={search} />}
+                <TwoFactor on={two_factor} />
                 <Card>
                     <CardHeader>
                         <CardTitle>Password</CardTitle>

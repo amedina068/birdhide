@@ -8,9 +8,10 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use sha2::{Digest, Sha256};
 
-use super::sites;
+use super::{sessions, sites};
 use crate::models::User;
 use crate::models::user::Role;
+use crate::two_factor;
 
 const LIFETIME: i64 = 7 * 86_400;
 
@@ -102,6 +103,10 @@ pub async fn accept(
     };
     user.set_sites(&serde_json::from_str::<Vec<i64>>(&invitation.sites)?)
         .await?;
+    // The link replaces the password only. A person with a second step logs in with both steps.
+    if two_factor::is_on(&user).await? {
+        return Ok(redirect!(sessions::create));
+    }
     auth.login(&user).remember(true).await?;
 
     Ok(redirect!(sites::index))

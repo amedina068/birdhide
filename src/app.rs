@@ -49,6 +49,9 @@ pub fn configure() -> ApplicationBuilder {
                 .name("email-reports")
                 .when(|host| host.is_server());
         })
+        .with_errors(|errors, _| {
+            errors.dont_flash(["code", "token"]);
+        })
         .with_middleware(|middleware, config| {
             middleware.trust_proxies(config.section::<Plume>().proxies());
             middleware.append(cache_assets);

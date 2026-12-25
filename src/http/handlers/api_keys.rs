@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::models::api_key::{self, Scope};
 use crate::models::{Site, User};
-use crate::search;
+use crate::{search, two_factor};
 
 #[derive(Serialize, db::FromRow)]
 struct Key {
@@ -19,8 +19,9 @@ struct Key {
 
 /// The account page. Only an administrator gets the server settings.
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    let two_factor = two_factor::is_on(&user).await?;
     if !user.is_admin() {
-        return Ok(inertia::render("Account", props! {}));
+        return Ok(inertia::render("Account", props! { two_factor }));
     }
     let keys: Vec<Key> = db::query!(
         "SELECT api_keys.name, api_keys.created_at, sites.domain AS site
@@ -32,7 +33,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     Ok(inertia::render(
         "Account",
-        props! { keys, sites, search => search::account().await? },
+        props! { two_factor, keys, sites, search => search::account().await? },
     ))
 }
 

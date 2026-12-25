@@ -16,3 +16,4 @@ pub mod sites;
 pub mod stats_api;
 pub mod tracker;
 pub mod transfers;
+pub mod two_factor_settings;

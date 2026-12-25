@@ -10,6 +10,7 @@ mod search;
 mod setup;
 mod stats;
 mod transfers;
+mod two_factor;
 
 use app::models::{Site, api_key};
 use aws_lc_rs::encoding::AsDer;

@@ -94,6 +94,7 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
                             {admin && link('/people', <Users />, 'People', ['team', 'users', 'invite'])}
                             {link('/account', <Settings />, 'Account', [
                                 'password',
+                                'two-step login',
                                 'API keys',
                                 'Google',
                                 'Search Console',

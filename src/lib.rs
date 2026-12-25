@@ -16,5 +16,6 @@ pub mod routes;
 pub mod search;
 pub mod stats;
 pub mod testing;
+pub mod two_factor;
 
 pub use app::{configure, create};
