@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Changed
 
 CAUTION: Change the script tags and the API clients when you install this version. The old names do not work.
@@ -16,7 +18,6 @@ CAUTION: Change the script tags and the API clients when you install this versio
 - Plume has its own API: `/api/v1/events`, `/api/v1/query`, `/api/v1/sites` and `/api/v1/sites/<domain>/current`. The rows of a report have names. See [docs/api.md](docs/api.md).
 - The tools of the MCP server use the same new names.
 - The automatic events are `Outbound link`, `File download` and `Form submission`. An import of Plausible gives them the same names.
-
 - The list of imports shows each import, and you can delete an import together with its data.
 - A link for a person with an account sets only a new password. It does not change the role or the sites.
 - The dashboard explains the selected number, and shows the time zone of the site.
@@ -94,6 +95,7 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/amedina068/plume-analytics/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/amedina068/plume-analytics/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/amedina068/plume-analytics/releases/tag/v0.1.0
