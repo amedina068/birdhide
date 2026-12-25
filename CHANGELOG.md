@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-25
+
 ### Security
 
 - A guest of a public site cannot stop the reports of the other people. The guests have two of their own turns, and a query has a limit of page goals and dimensions.
@@ -113,7 +115,8 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/amedina068/plume-analytics/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/amedina068/plume-analytics/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/amedina068/plume-analytics/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/amedina068/plume-analytics/releases/tag/v0.1.0
