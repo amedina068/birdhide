@@ -3,7 +3,7 @@ import { ArrowLeft, Pencil, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyBox } from '@/components/copy-box';
-import { Field, TimezoneField } from '@/components/field';
+import { Field, TextArea, TimezoneField } from '@/components/field';
 import { FrameworkHelp } from '@/components/dashboard/welcome';
 import { Transfers } from '@/components/transfers';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
@@ -31,6 +32,9 @@ interface Props {
         alert_to: string;
         alert_above: number;
         alert_below: number;
+        exclude_addresses: string;
+        exclude_pages: string;
+        keep_months: number;
     };
     goals: { id: number; path: string }[];
     funnels: { id: number; name: string; steps: string[] }[];
@@ -38,15 +42,18 @@ interface Props {
     app_url: string;
     /** The server can send email. */
     sends_email: boolean;
+    /** The address of this person, or its network. */
+    my_address: string;
 }
 
-export default function Settings({ site, goals, funnels, segments, app_url, sends_email }: Props) {
+export default function Settings({ site, goals, funnels, segments, app_url, sends_email, my_address }: Props) {
     const { admin } = usePage<{ admin: boolean }>().props;
     const url = `/sites/${site.domain}`;
     const host = app_url.replace(/\/$/, '');
     const panes = [
         ['script', 'Script'],
         ['general', 'General'],
+        ['privacy', 'Exclude and keep'],
         ['email', 'Email and alerts'],
         ['goals', 'Goals'],
         ['funnels', 'Funnels'],
@@ -115,7 +122,14 @@ export default function Settings({ site, goals, funnels, segments, app_url, send
                             </p>
                         </Section>
                     </Pane>
-                    <SiteForm site={site} link={host + url} active={active} open={open} sendsEmail={sends_email} />
+                    <SiteForm
+                        site={site}
+                        link={host + url}
+                        active={active}
+                        open={open}
+                        sendsEmail={sends_email}
+                        myAddress={my_address}
+                    />
                     <Pane id="goals" active={active}>
                         <Section
                             title="Goals"
@@ -264,10 +278,11 @@ interface SiteFormProps {
     active: string;
     open: (pane: string) => void;
     sendsEmail: boolean;
+    myAddress: string;
 }
 
 /** Two panes with one form, because one request saves all the settings of the site. */
-function SiteForm({ site, link, active, open, sendsEmail }: SiteFormProps) {
+function SiteForm({ site, link, active, open, sendsEmail, myAddress }: SiteFormProps) {
     const { data, setData, put, processing, errors, isDirty, setDefaults } = useForm({
         timezone: site.timezone,
         public: site.public,
@@ -276,7 +291,13 @@ function SiteForm({ site, link, active, open, sendsEmail }: SiteFormProps) {
         alert_to: site.alert_to,
         alert_above: site.alert_above,
         alert_below: site.alert_below,
+        exclude_addresses: site.exclude_addresses,
+        exclude_pages: site.exclude_pages,
+        keep_months: site.keep_months,
     });
+    // Zero months means no limit.
+    const deletes = data.keep_months > 0 && (site.keep_months === 0 || data.keep_months < site.keep_months);
+    const addresses = data.exclude_addresses.split(/[\n,]/).map((item) => item.trim());
 
     useEffect(() => {
         if (!isDirty) return;
@@ -296,6 +317,8 @@ function SiteForm({ site, link, active, open, sendsEmail }: SiteFormProps) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        const question = `Plume deletes the data of ${site.domain} that is older than ${data.keep_months} months. You cannot undo this. Do you want to continue?`;
+        if (deletes && !window.confirm(question)) return;
         put(`/sites/${site.domain}/settings`, {
             preserveScroll: true,
             preserveState: true,
@@ -304,7 +327,10 @@ function SiteForm({ site, link, active, open, sendsEmail }: SiteFormProps) {
                 // The answer of the server has no part after #.
                 open(active);
             },
-            onError: (errors) => open(errors.timezone ? 'general' : 'email'),
+            onError: (errors) => {
+                if (errors.timezone) open('general');
+                else open(errors.exclude_addresses || errors.exclude_pages ? 'privacy' : 'email');
+            },
         });
     }
 
@@ -341,6 +367,77 @@ function SiteForm({ site, link, active, open, sendsEmail }: SiteFormProps) {
                             <CopyBox text={link} />
                         </div>
                     )}
+                    <Button type="submit" pending={processing} className="justify-self-start">
+                        Save
+                    </Button>
+                </Section>
+            </Pane>
+            <Pane id="privacy" active={active}>
+                <Section
+                    title="Exclude and keep"
+                    description="Plume does not store the excluded events. The old events do not change."
+                >
+                    <div className="grid gap-2">
+                        <TextArea
+                            label="Do not count these IP addresses"
+                            value={data.exclude_addresses}
+                            onChange={(value) => setData('exclude_addresses', value)}
+                            placeholder="203.0.113.5"
+                            hint="Write one address or network on each line, for example your office."
+                            error={errors.exclude_addresses}
+                        />
+                        {!addresses.includes(myAddress) && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="justify-self-start"
+                                type="button"
+                                onClick={() =>
+                                    setData('exclude_addresses', [...addresses.filter(Boolean), myAddress].join('\n'))
+                                }
+                            >
+                                <Plus /> Add my address ({myAddress})
+                            </Button>
+                        )}
+                    </div>
+                    <TextArea
+                        label="Do not count these pages"
+                        value={data.exclude_pages}
+                        onChange={(value) => setData('exclude_pages', value)}
+                        placeholder="/admin/*"
+                        hint="Write one page on each line. A * matches any text."
+                        error={errors.exclude_pages}
+                    />
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="keep">Keep the data for</Label>
+                        <Select
+                            value={String(data.keep_months)}
+                            onValueChange={(value) => setData('keep_months', Number(value))}
+                        >
+                            <SelectTrigger id="keep" aria-describedby="keep-hint" className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="0">No limit</SelectItem>
+                                {[...new Set([3, 6, 12, 24, 36, 60, site.keep_months])]
+                                    .filter((months) => months > 0)
+                                    .sort((left, right) => left - right)
+                                    .map((months) => (
+                                        <SelectItem key={months} value={String(months)}>
+                                            {months} months
+                                        </SelectItem>
+                                    ))}
+                            </SelectContent>
+                        </Select>
+                        <p
+                            id="keep-hint"
+                            className={deletes ? 'text-destructive text-sm' : 'text-muted-foreground text-sm'}
+                        >
+                            {deletes
+                                ? 'After you save, Plume deletes the older data in about one hour, also the imported days. You cannot undo this.'
+                                : 'Plume keeps complete months, and the current month.'}
+                        </p>
+                    </div>
                     <Button type="submit" pending={processing} className="justify-self-start">
                         Save
                     </Button>

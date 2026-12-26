@@ -80,6 +80,7 @@ Each instance has three sites: `demo.example` with random visits of many days, `
 1. Change the time zone. Expected: a confirmation that the change is saved.
 2. Turn on the public dashboard, and open the site in a private window. Expected: the reports show with no login and no settings.
 3. Turn it off. Expected: the private window loses the access.
+4. In **Exclude and keep**, add your address. Expected: your next visits do not count.
 
 ### F10 Email and alerts
 

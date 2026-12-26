@@ -115,7 +115,10 @@ pub async fn store(Valid(input): Valid<NewSite>) -> laravel::Result<Redirect> {
         monthly_to: "",
         alert_to: "",
         alert_above: 0,
-        alert_below: 0
+        alert_below: 0,
+        exclude_addresses: "",
+        exclude_pages: "",
+        keep_months: 0
     })
     .await?;
 

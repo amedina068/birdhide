@@ -103,7 +103,7 @@ async fn progress(site: &Site, report: &Report) -> laravel::Result<Option<Progre
         .await
 }
 
-fn epoch_day(date: Date) -> i64 {
+pub fn epoch_day(date: Date) -> i64 {
     i64::from((date - Date::constant(1970, 1, 1)).get_days())
 }
 

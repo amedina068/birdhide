@@ -127,7 +127,7 @@ The script `birdhide.js` does not exist. Change the script tag to `plume.js`. Th
 | `APP_URL` | The public URL, if another web server handles HTTPS |
 | `MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `RESEND_API_KEY` | The email reports. Set `MAIL_MAILER=resend`. |
 | `BACKUP_DIR` | The folder of the daily backups. The default is `/data/backups`. An empty value stops the backups. |
-| `BACKUP_KEEP` | The number of daily backups. The default is 7. Each backup is a full copy of the database. |
+| `BACKUP_KEEP` | The number of daily backups. The default is 7. Each backup is a full, compressed copy of the database. |
 | `IMPORT_DIR` | The folder of the uploaded files that wait for their import. The default is `/data/imports`. |
 | `GEOIP_DB` | The path of a location database. See [Locations](#locations). |
 | `TRUSTED_PROXIES` | The networks of the proxies that can set `X-Forwarded-For`, divided by commas. By default, the private networks and Cloudflare. A new value replaces this list. |
@@ -218,9 +218,18 @@ The dashboard can show the search terms that people use in Google to find a site
 
 One key serves all sites. Plume encrypts the key and only reads data with it. It sends no visitor data to Google. The newest data of Google is two to three days old.
 
+## Exclude visits and delete old data
+
+Open the settings of the site, then **Exclude and keep**.
+
+- Plume does not count the events of the IP addresses and the pages in the lists. The lists have only the items that you write. Plume still stores no address of a visitor.
+- A site can keep its data for a number of months. The server then deletes the older visits, events, totals and imported days each hour. The default is no limit.
+
+CAUTION: You cannot undo this deletion. The backups keep the old data until the server replaces them. The database file does not become smaller, but the new events use the free space.
+
 ## Backups
 
-The server writes a copy of the database to `/data/backups` each day and keeps seven copies. To make one now, run `plume backup /data/copy.sqlite`. A copy does not have the salts of the visitor IDs.
+The server writes a compressed copy of the database to `/data/backups` each day and keeps seven copies. To make a copy with no compression now, run `plume backup /data/copy.sqlite`. A copy does not have the salts of the visitor IDs.
 
 Copy the backups to another computer. Also copy `/data/app.key`. Without this key, Plume cannot read the stored key of Search Console.
 
@@ -229,7 +238,7 @@ To restore a backup in Docker:
 ```sh
 docker stop plume
 docker run --rm --volumes-from plume --entrypoint sh ghcr.io/amedina068/plume-analytics -c \
-  'cd /data && rm -f plume.sqlite-wal plume.sqlite-shm && cp backups/plume-2026-01-31.sqlite plume.sqlite'
+  'cd /data && rm -f plume.sqlite-wal plume.sqlite-shm && gunzip -c backups/plume-2026-01-31.sqlite.gz > plume.sqlite'
 docker start plume
 ```
 

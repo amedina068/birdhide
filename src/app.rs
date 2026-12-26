@@ -9,7 +9,7 @@ use crate::http::middleware::{HandleInertiaRequests, cache_assets, private_pages
 use crate::import::queue;
 use crate::models::User;
 use crate::stats::rollup;
-use crate::{alerts, backup, reports, routes};
+use crate::{alerts, backup, reports, retention, routes};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -26,6 +26,10 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_ticks(|ticks, _| {
+            ticks
+                .every(1.hour(), retention::run_due)
+                .name("retention")
+                .when(|host| host.is_server());
             ticks
                 .every(1.hour(), backup::run_due)
                 .name("backups")

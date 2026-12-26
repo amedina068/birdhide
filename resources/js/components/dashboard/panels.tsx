@@ -117,7 +117,14 @@ export function SourcesPanel({
             active={active}
             onChange={setActive}
         >
-            {active === 'utm' && <Choice label="UTM tag" options={UTM} value={utm} onChange={setUtm} />}
+            {active === 'utm' && (
+                <>
+                    <Choice label="UTM tag" options={UTM} value={utm} onChange={setUtm} />
+                    <p className="text-muted-foreground mb-2 text-xs">
+                        You add UTM tags to your links, for example <code>?utm_campaign=spring</code>.
+                    </p>
+                </>
+            )}
             {active === 'search' ? (
                 <Breakdown
                     {...props}

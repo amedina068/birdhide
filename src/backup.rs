@@ -1,9 +1,13 @@
 //! Copies of the database. SQLite writes a complete copy while the server runs.
 
+use std::fs::File;
 use std::path::Path;
 
+use flate2::Compression;
+use flate2::write::GzEncoder;
 use laravel::config::database::ConnectionConfig;
 use laravel::db::{self, DatabaseManager};
+use laravel::task;
 
 use crate::config::plume::Plume;
 
@@ -33,6 +37,13 @@ pub async fn write(path: &Path) -> laravel::Result<()> {
     Ok(())
 }
 
+fn compress(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut output = GzEncoder::new(File::create(to)?, Compression::fast());
+    std::io::copy(&mut File::open(from)?, &mut output)?;
+
+    output.finish()?.sync_all()
+}
+
 /// Write the copy of today to `BACKUP_DIR`, and delete the oldest copies.
 pub async fn run_due() -> laravel::Result<()> {
     let config = laravel::config();
@@ -50,7 +61,7 @@ pub async fn run_due() -> laravel::Result<()> {
 
 pub async fn run(folder: &Path) -> laravel::Result<()> {
     let day = laravel::now().timestamp().strftime("%Y-%m-%d").to_string();
-    let path = folder.join(format!("{PREFIX}{day}.sqlite"));
+    let path = folder.join(format!("{PREFIX}{day}.sqlite.gz"));
     if path.exists() {
         return Ok(());
     }
@@ -61,14 +72,22 @@ pub async fn run(folder: &Path) -> laravel::Result<()> {
         std::fs::remove_file(&part)?;
     }
     write(&part).await?;
-    std::fs::rename(&part, &path)?;
+    let packed = folder.join("part.gz.tmp");
+    task::spawn_blocking({
+        let (part, packed) = (part.clone(), packed.clone());
+        move || compress(&part, &packed)
+    })
+    .await??;
+    std::fs::rename(&packed, &path)?;
+    std::fs::remove_file(&part)?;
 
     let mut copies: Vec<_> = std::fs::read_dir(folder)?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|path| {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
-            (name.starts_with(PREFIX) || name.starts_with(OLD_PREFIX)) && name.ends_with(".sqlite")
+            (name.starts_with(PREFIX) || name.starts_with(OLD_PREFIX))
+                && (name.ends_with(".sqlite") || name.ends_with(".sqlite.gz"))
         })
         .collect();
     copies.sort();

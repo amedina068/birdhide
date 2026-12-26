@@ -10,7 +10,7 @@ An event is a page view or a custom event. These sizes are for one server with a
 
 The last three columns are the time to load all the reports of the dashboard for one site that has all the events.
 
-The disk size does not include the backups. Each backup is a full copy of the database, and the server keeps seven. To keep fewer copies, set `BACKUP_KEEP`.
+The disk size does not include the backups. Each backup is a full, compressed copy of the database, and the server keeps seven. To keep fewer copies, set `BACKUP_KEEP`.
 
 We did not measure more than 12 million events in one database. For much more traffic, a column database is a better fit.
 

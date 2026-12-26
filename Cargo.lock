@@ -2607,6 +2607,8 @@ dependencies = [
  "aws-lc-rs",
  "base64",
  "csv",
+ "flate2",
+ "ipnet",
  "laravel-rust",
  "maxminddb",
  "mimalloc",

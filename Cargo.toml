@@ -17,6 +17,8 @@ name = "app"
 aws-lc-rs = { version = "1", default-features = false, features = ["alloc", "aws-lc-sys"] }
 base64 = "0.23"
 csv = "1"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+ipnet = "2"
 laravel-rust = { version = "=0.5.0", features = ["database-sqlite"] }
 maxminddb = "0.34"
 mimalloc = "0.1"

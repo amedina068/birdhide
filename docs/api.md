@@ -39,6 +39,7 @@ The answer to a valid event is `202`. If Plume did not store the event, the head
 |---|---|
 | `unknown-site` | No site has this domain |
 | `bot` | The user agent is a bot, or it is empty |
+| `excluded` | The settings of the site exclude the address or the page |
 | `no-visit` | An `engagement` event came without a page view |
 
 One address can send 1200 events in one minute. After that, the answer is `429` with the header `Retry-After`. A body of more than 128 KB gets `413`.

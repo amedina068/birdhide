@@ -30,6 +30,45 @@ export function Field({ label, error, hint, ...props }: Props) {
     );
 }
 
+interface TextAreaProps {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    hint?: string;
+    error?: string;
+}
+
+/** A list with one item on each line. */
+export function TextArea({ label, value, onChange, placeholder, hint, error }: TextAreaProps) {
+    const id = useId();
+
+    return (
+        <div className="grid gap-1.5">
+            <Label htmlFor={id}>{label}</Label>
+            <textarea
+                id={id}
+                rows={3}
+                spellCheck={false}
+                autoCapitalize="none"
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                placeholder={placeholder}
+                aria-invalid={!!error}
+                aria-describedby={`${id}-message`}
+                className="border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring aria-invalid:border-destructive dark:bg-input/30 w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-hidden focus-visible:ring-2 md:text-sm"
+            />
+            <p
+                id={`${id}-message`}
+                role={error ? 'alert' : undefined}
+                className={error ? 'text-destructive text-sm' : 'text-muted-foreground text-sm'}
+            >
+                {error ?? hint}
+            </p>
+        </div>
+    );
+}
+
 /** A time zone field that accepts each name that the browser knows. */
 export function TimezoneField(props: Omit<Props, 'label' | 'list'>) {
     return (

@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- A site can exclude IP addresses and pages. Plume does not store their events.
+- A site can keep its data for a number of months. The server deletes the older data. The default is no limit.
+- The report of the campaigns says what a UTM tag is.
+
+### Changed
+
+- The daily backups are compressed, with the extension `.sqlite.gz`. See [Backups](README.md#backups) for the new restore command.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added

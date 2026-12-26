@@ -65,7 +65,10 @@ async fn create_demo(console: &mut Console) -> laravel::Result<()> {
         monthly_to: "",
         alert_to: "",
         alert_above: 0,
-        alert_below: 0
+        alert_below: 0,
+        exclude_addresses: "",
+        exclude_pages: "",
+        keep_months: 0
     })
     .await?;
     for path in ["/pricing", "/docs/**"] {
@@ -180,7 +183,10 @@ async fn add_site(
         monthly_to: "",
         alert_to: "",
         alert_above: 0,
-        alert_below: 0
+        alert_below: 0,
+        exclude_addresses: "",
+        exclude_pages: "",
+        keep_months: 0
     })
     .await?;
 

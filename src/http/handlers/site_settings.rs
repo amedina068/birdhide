@@ -4,10 +4,11 @@ use laravel::prelude::*;
 use laravel::time::tz::TimeZone;
 use laravel::validation::invalid;
 
+use crate::ingest::exclude;
 use crate::models::{Funnel, Goal, Segment, Site};
 use crate::reports;
 
-pub async fn edit(site: Site) -> laravel::Result<Page> {
+pub async fn edit(site: Site, request: Request) -> laravel::Result<Page> {
     let goals = Goal::query()
         .filter(Goal::site_id.eq(site.id))
         .order_by(Goal::path.asc())
@@ -26,10 +27,12 @@ pub async fn edit(site: Site) -> laravel::Result<Page> {
     let config = laravel::config();
     let app_url = config.app.url.to_string();
     let sends_email = config.mail.default != "log";
+    // The form can add this address to the list. Plume does not store it.
+    let my_address = request.ip_network();
 
     Ok(inertia::render(
         "Sites/Settings",
-        props! { site, goals, funnels, segments, app_url, sends_email },
+        props! { site, goals, funnels, segments, app_url, sends_email, my_address },
     ))
 }
 
@@ -51,6 +54,13 @@ pub struct Settings {
     #[validate(between(0, 1_000_000).message("Enter a number from 0 to 1,000,000."))]
     #[serde(default)]
     alert_below: i64,
+    #[validate(max_length(5000))]
+    exclude_addresses: Option<String>,
+    #[validate(max_length(5000))]
+    exclude_pages: Option<String>,
+    #[validate(between(0, 120))]
+    #[serde(default)]
+    keep_months: i64,
 }
 
 pub async fn update(mut site: Site, Valid(input): Valid<Settings>) -> laravel::Result<Redirect> {
@@ -64,6 +74,14 @@ pub async fn update(mut site: Site, Valid(input): Valid<Settings>) -> laravel::R
     let Some(alert_to) = reports::parse_recipients(input.alert_to.as_deref().unwrap_or_default()) else {
         invalid!(alert_to => "Enter email addresses, divided by commas.");
     };
+    let exclude_addresses = match exclude::parse_addresses(input.exclude_addresses.as_deref().unwrap_or_default()) {
+        Ok(list) => list,
+        Err(item) => invalid!(exclude_addresses => format!("{item} is not an address, for example 203.0.113.5.")),
+    };
+    let exclude_pages = match exclude::parse_pages(input.exclude_pages.as_deref().unwrap_or_default()) {
+        Ok(list) => list,
+        Err(item) => invalid!(exclude_pages => format!("{item} is not a page. A page starts with /.")),
+    };
     update!(site {
         timezone: input.timezone,
         public: input.public,
@@ -71,7 +89,10 @@ pub async fn update(mut site: Site, Valid(input): Valid<Settings>) -> laravel::R
         monthly_to: monthly_to.join(","),
         alert_to: alert_to.join(","),
         alert_above: input.alert_above,
-        alert_below: input.alert_below
+        alert_below: input.alert_below,
+        exclude_addresses,
+        exclude_pages,
+        keep_months: input.keep_months
     })
     .await?;
     inertia::flash("toast", "Settings saved.")?;

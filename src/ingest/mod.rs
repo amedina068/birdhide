@@ -1,6 +1,7 @@
 //! Turns one event of the script into rows. A visit is a group of events with no gap longer than 30 minutes.
 
 pub mod agent;
+pub mod exclude;
 pub mod geo;
 pub mod payload;
 pub mod source;
@@ -69,6 +70,12 @@ pub async fn record(request: &Request, payload: &Payload) -> laravel::Result<Out
         let Some(site) = Site::by_domain(domain).await? else {
             continue;
         };
+        if exclude::excludes(&site, ip, &payload.path) {
+            if matches!(outcome, Outcome::Dropped(_)) {
+                outcome = Outcome::Dropped("excluded");
+            }
+            continue;
+        }
         let visit = NewVisit::new(request, payload, user_agent, ip);
         let identity = format!("{user_agent}{ip}{}", site.domain);
 

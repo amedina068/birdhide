@@ -1,3 +1,5 @@
+use std::io::Read as _;
+
 use std::fs;
 
 use laravel::testing::prelude::*;
@@ -132,8 +134,9 @@ async fn the_server_keeps_seven_daily_backups(app: Application) -> laravel::Resu
         .collect::<Result<_, _>>()?;
     files.sort();
     assert_eq!(files.len(), 7);
-    let header = std::fs::read(&files[0])?;
-    assert!(header.starts_with(b"SQLite format 3"));
+    let mut header = [0; 15];
+    flate2::read::GzDecoder::new(std::fs::File::open(&files[0])?).read_exact(&mut header)?;
+    assert_eq!(&header, b"SQLite format 3");
     std::fs::remove_dir_all(&folder)?;
 
     Ok(())

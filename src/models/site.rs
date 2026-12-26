@@ -24,6 +24,12 @@ pub struct Site {
     pub alert_above: i64,
     /// An alert goes out if fewer visitors come in 12 hours. Zero means no alert.
     pub alert_below: i64,
+    /// The addresses and networks whose events do not count, one on each line.
+    pub exclude_addresses: String,
+    /// The paths whose events do not count, one on each line. `*` matches any text.
+    pub exclude_pages: String,
+    /// The server deletes the data before this number of complete months. Zero means no limit.
+    pub keep_months: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -131,6 +137,9 @@ impl SiteFactory {
             alert_to: "",
             alert_above: 0,
             alert_below: 0,
+            exclude_addresses: "",
+            exclude_pages: "",
+            keep_months: 0,
         })
     }
 

@@ -12,6 +12,7 @@ pub mod import;
 pub mod ingest;
 pub mod models;
 pub mod reports;
+pub mod retention;
 pub mod routes;
 pub mod search;
 pub mod stats;

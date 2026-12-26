@@ -1,5 +1,6 @@
 mod access;
 mod console;
+mod data_control;
 mod ingest;
 mod manage;
 mod mcp;
