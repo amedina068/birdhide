@@ -19,7 +19,7 @@ interface Props {
     /** The login provider of the person. */
     provider: string | null;
     /** Only an administrator gets the keys and the connection. */
-    keys?: { name: string; created_at: number; site: string | null }[];
+    keys?: { name: string; created_at: number; site: string | null; manage: boolean }[];
     /** The domains of the sites. */
     sites?: string[];
     search?: { email: string } | null;
@@ -66,6 +66,7 @@ export default function Account({ two_factor, two_factor_required, provider, key
                                             <span className="min-w-0 flex-1 truncate font-medium">{key.name}</span>
                                             <span className="text-muted-foreground truncate">
                                                 {key.site ?? 'All sites'}
+                                                {key.manage && ' · Can change'}
                                             </span>
                                             <span className="text-muted-foreground max-sm:sr-only">
                                                 Created {formatDate(key.created_at)}
@@ -95,6 +96,15 @@ export default function Account({ two_factor, two_factor_required, provider, key
                                         <Button type="submit" pending={processing} className="sm:mt-5">
                                             Create key
                                         </Button>
+                                        <label className="col-span-full flex items-start gap-2 text-sm pointer-coarse:min-h-11">
+                                            <input
+                                                type="checkbox"
+                                                name="manage"
+                                                value="true"
+                                                className="accent-primary mt-0.5 size-4"
+                                            />
+                                            <span>The key can also add, change and delete sites.</span>
+                                        </label>
                                     </div>
                                 )}
                             </Form>

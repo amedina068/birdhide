@@ -2,8 +2,8 @@ use laravel::auth::Authenticated;
 use laravel::http::{HeaderValue, Next, Request, Response, middleware};
 use laravel::prelude::*;
 
-use crate::http::handlers::api_keys;
-use crate::models::{Site, SitePolicy, User};
+use crate::http::handlers::{api_keys, stats_api};
+use crate::models::{Site, SitePolicy, User, api_key};
 use crate::two_factor;
 
 /// The addresses that a person needs to add the second step.
@@ -45,6 +45,25 @@ pub async fn can_edit_site(
     next: Next,
 ) -> laravel::Result<Response> {
     user.authorize(SitePolicy::update, &site).await?;
+
+    Ok(next.run(request).await)
+}
+
+/// Lets only an API key that can change the sites continue.
+#[middleware]
+pub async fn can_manage(request: Request, next: Next) -> laravel::Result<Response> {
+    if stats_api::scope(&request).await?.is_none() {
+        return Ok(stats_api::error(
+            StatusCode::UNAUTHORIZED,
+            "The API key is missing or not valid.",
+        ));
+    }
+    if !api_key::can_manage(request.bearer_token().unwrap_or_default()).await? {
+        return Ok(stats_api::error(
+            StatusCode::FORBIDDEN,
+            "This API key only reads. Create a key that can change the sites.",
+        ));
+    }
 
     Ok(next.run(request).await)
 }

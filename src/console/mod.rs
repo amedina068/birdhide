@@ -12,7 +12,7 @@ use crate::google::ServiceAccount;
 use crate::http::handlers::{invitations, setup};
 use crate::import::queue;
 use crate::models::api_key::Scope;
-use crate::models::site::{is_domain, new_script_id, normalize_domain};
+use crate::models::site::{is_domain, normalize_domain};
 use crate::models::user::Role;
 use crate::models::{Goal, Site, User, api_key};
 use crate::stats::rollup;
@@ -79,21 +79,7 @@ async fn create_demo(console: &mut Console) -> laravel::Result<()> {
     if Site::by_domain(DOMAIN).await?.is_some() {
         return Err(laravel::Error::msg(format!("The site {DOMAIN} already exists.")));
     }
-    let site = create!(Site {
-        domain: DOMAIN,
-        script_id: new_script_id(),
-        timezone: "UTC",
-        public: false,
-        weekly_to: "",
-        monthly_to: "",
-        alert_to: "",
-        alert_above: 0,
-        alert_below: 0,
-        exclude_addresses: "",
-        exclude_pages: "",
-        keep_months: 0
-    })
-    .await?;
+    let site = Site::add(DOMAIN, "UTC").await?;
     for path in ["/pricing", "/docs/**"] {
         create!(Goal { site_id: site.id, path }).await?;
     }
@@ -197,21 +183,7 @@ async fn add_site(
     if Site::by_domain(&domain).await?.is_some() {
         return Err(laravel::Error::msg(format!("The site {domain} already exists.")));
     }
-    create!(Site {
-        domain: domain.as_str(),
-        script_id: new_script_id(),
-        timezone,
-        public: false,
-        weekly_to: "",
-        monthly_to: "",
-        alert_to: "",
-        alert_above: 0,
-        alert_below: 0,
-        exclude_addresses: "",
-        exclude_pages: "",
-        keep_months: 0
-    })
-    .await?;
+    Site::add(&domain, &timezone).await?;
 
     let url = laravel::config().app.url.to_string();
     console.info(format!("Site {domain} added. Put this tag in the <head> of the site:"));
@@ -266,6 +238,9 @@ async fn create_key(
     /// The domain of the only site that the key can read. Without this option, the key reads all sites.
     #[arg(long)]
     site: Option<String>,
+    /// The key can also add, change and delete sites.
+    #[arg(long)]
+    manage: bool,
     console: &mut Console,
 ) -> laravel::Result<()> {
     if name.trim().is_empty() {
@@ -275,7 +250,7 @@ async fn create_key(
         Some(domain) => Scope::Site(find_site(&domain).await?.id),
         None => Scope::AllSites,
     };
-    let token = api_key::create(name.trim(), scope).await?;
+    let token = api_key::store(name.trim(), scope, manage).await?;
     console.line(token);
 
     Ok(())

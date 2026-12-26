@@ -43,6 +43,25 @@ impl Site {
         Self::query().filter(Self::domain.eq(domain)).first().await
     }
 
+    /// Create a site with the default settings.
+    pub async fn add(domain: &str, timezone: &str) -> laravel::Result<Self> {
+        create!(Site {
+            domain,
+            script_id: new_script_id(),
+            timezone,
+            public: false,
+            weekly_to: "",
+            monthly_to: "",
+            alert_to: "",
+            alert_above: 0,
+            alert_below: 0,
+            exclude_addresses: "",
+            exclude_pages: "",
+            keep_months: 0
+        })
+        .await
+    }
+
     /// Delete the site and all its data. One statement for a large site holds the write lock for minutes, and the
     /// events of all sites get an error after five seconds. Thus, the large tables go first, in small steps.
     pub async fn erase(self) -> laravel::Result<()> {

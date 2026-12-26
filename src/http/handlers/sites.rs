@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use laravel::auth::{Auth, Authenticated};
 use laravel::db;
 use laravel::inertia::{self, props};
-use laravel::model::create;
 use laravel::prelude::*;
 use laravel::task;
 use laravel::time::ToSpan;
@@ -12,7 +11,7 @@ use serde::Serialize;
 use tokio::sync::oneshot;
 
 use super::{sessions, site_settings};
-use crate::models::site::{is_domain, new_script_id, normalize_domain};
+use crate::models::site::{is_domain, normalize_domain};
 use crate::models::{Funnel, Segment, Site, SitePolicy, User};
 use crate::{search, stats};
 
@@ -106,21 +105,7 @@ pub async fn store(Valid(input): Valid<NewSite>) -> laravel::Result<Redirect> {
         invalid!(domain => "This site already exists.");
     }
     site_settings::check_timezone(&input.timezone)?;
-    let site = create!(Site {
-        domain,
-        script_id: new_script_id(),
-        timezone: input.timezone,
-        public: false,
-        weekly_to: "",
-        monthly_to: "",
-        alert_to: "",
-        alert_above: 0,
-        alert_below: 0,
-        exclude_addresses: "",
-        exclude_pages: "",
-        keep_months: 0
-    })
-    .await?;
+    let site = Site::add(&domain, &input.timezone).await?;
 
     Ok(redirect!(show, &site))
 }

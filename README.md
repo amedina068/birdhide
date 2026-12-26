@@ -159,7 +159,7 @@ Run a command in the container, for example `docker exec plume plume site:add ex
 | `user:one-step <email>` | Turn off the two-step login of a user who lost the phone and the recovery codes |
 | `site:add <domain>` | Add a site and print its script tag |
 | `site:list`, `site:delete <domain>` | List the sites, or delete a site and its data. In a script, add `--force`. |
-| `key:create <name>` | Create an API key. With `--site example.com`, the key can read only that site. |
+| `key:create <name>` | Create an API key. With `--site example.com`, the key can read only that site. With `--manage`, the key can also change the sites. |
 | `import:file`, `import:google`, `export` | Move data. See [Import and export](#import-and-export-on-the-command-line). |
 | `totals:build` | Build the daily and monthly totals now. The server also builds them in the background. |
 | `backup <path>` | Write a copy of the database. See [Backups](#backups). |

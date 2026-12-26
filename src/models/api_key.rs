@@ -19,8 +19,13 @@ impl Scope {
     }
 }
 
-/// Store a new key and return its plain token. Only the hash is stored.
+/// A key that only reads.
 pub async fn create(name: &str, scope: Scope) -> laravel::Result<String> {
+    store(name, scope, false).await
+}
+
+/// Store a new key and return its plain token. Only the hash is stored.
+pub async fn store(name: &str, scope: Scope, manage: bool) -> laravel::Result<String> {
     let known = db::query!("SELECT 1 FROM api_keys WHERE name = {name}")
         .scalar::<i64>()
         .await?;
@@ -39,12 +44,23 @@ pub async fn create(name: &str, scope: Scope) -> laravel::Result<String> {
     };
 
     db::query!(
-        "INSERT INTO api_keys (name, token_hash, created_at, site_id) VALUES ({name}, {hash}, {now}, {site_id})"
+        "INSERT INTO api_keys (name, token_hash, created_at, site_id, manage)
+         VALUES ({name}, {hash}, {now}, {site_id}, {manage})"
     )
     .insert()
     .await?;
 
     Ok(token)
+}
+
+/// `true` when the key can change its sites.
+pub async fn can_manage(token: &str) -> laravel::Result<bool> {
+    let hash = hash(token);
+    let found = db::query!("SELECT 1 FROM api_keys WHERE token_hash = {hash} AND manage = 1")
+        .scalar::<i64>()
+        .await?;
+
+    Ok(found.is_some())
 }
 
 /// Returns `None` when the key does not exist.

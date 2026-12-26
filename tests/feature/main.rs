@@ -10,6 +10,7 @@ mod reports;
 mod rollup;
 mod search;
 mod setup;
+mod sites_api;
 mod sso;
 mod stats;
 mod transfers;

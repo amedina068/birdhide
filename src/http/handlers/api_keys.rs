@@ -15,6 +15,7 @@ struct Key {
     created_at: i64,
     /// The domain of its only site, or `None` for all sites.
     site: Option<String>,
+    manage: bool,
 }
 
 /// The account page. Only an administrator gets the server settings.
@@ -29,7 +30,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         ));
     }
     let keys: Vec<Key> = db::query!(
-        "SELECT api_keys.name, api_keys.created_at, sites.domain AS site
+        "SELECT api_keys.name, api_keys.created_at, sites.domain AS site, api_keys.manage
          FROM api_keys LEFT JOIN sites ON sites.id = api_keys.site_id ORDER BY api_keys.name"
     )
     .select_as()
@@ -56,6 +57,9 @@ pub struct NewKey {
     name: String,
     /// The domain of the only site that the key can read. Empty means all sites.
     site: Option<String>,
+    /// The key can also change the sites.
+    #[serde(default)]
+    manage: bool,
 }
 
 /// The plain token is in the flash data one time. After that, nobody can read it again.
@@ -75,7 +79,7 @@ pub async fn store(Valid(input): Valid<NewKey>) -> laravel::Result<Redirect> {
             None => invalid!(site => "This site does not exist."),
         },
     };
-    inertia::flash("token", api_key::create(name, scope).await?)?;
+    inertia::flash("token", api_key::store(name, scope, input.manage).await?)?;
 
     Ok(Redirect::back())
 }

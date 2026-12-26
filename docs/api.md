@@ -8,6 +8,7 @@ With the API you can send events and read reports. The reports and their errors 
 | `POST /api/v1/query` | Read a report | Yes |
 | `GET /api/v1/sites` | List the sites | Yes |
 | `GET /api/v1/sites/<domain>/current` | Count the visitors of the last five minutes | Yes |
+| `/api/v1/sites` | Add, change and delete sites. See [Manage the sites](#manage-the-sites). | Yes, with `--manage` |
 
 An administrator creates an API key on the account page, or with `plume key:create <name>`. Send it in the header `Authorization: Bearer <key>`. A key can read all sites, or only one site: `plume key:create <name> --site example.com`. For a key of one site, the other sites do not exist.
 
@@ -138,6 +139,24 @@ curl -H "Authorization: Bearer $KEY" https://stats.example.com/api/v1/sites/exam
 { "visitors": 12 }
 ```
 
+## Manage the sites
+
+These endpoints need an API key that can change the sites. Select this option on the account page, or run `plume key:create <name> --manage`. The other keys get a `403`.
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `POST /api/v1/sites` | `{"domain": "example.com", "timezone": "UTC"}` | `201` with the site |
+| `GET /api/v1/sites/<domain>` | | The site, its goals and its funnels |
+| `PATCH /api/v1/sites/<domain>` | `{"timezone": "America/Mexico_City", "public": true}`. Each field is optional. | The site |
+| `DELETE /api/v1/sites/<domain>` | | `202`. The server deletes the site and all its data in the background. |
+| `POST /api/v1/sites/<domain>/goals` | `{"path": "/thanks"}` | `201` with the `id` of the goal |
+| `DELETE /api/v1/sites/<domain>/goals/<id>` | | `204` |
+| `POST /api/v1/sites/<domain>/invitations` | `{"email": "ana@example.com", "role": "viewer"}`. The role is `viewer` or `editor`. | `201` with a `link` for this person |
+
+CAUTION: You cannot undo the deletion of a site.
+
+The link of an invitation works one time, for seven days. A key of one site cannot add or delete sites. No key can invite an administrator, or change a person who has an account. If the site, the goal or the person exists, the status is `409`.
+
 ## Errors
 
-An error is JSON: `{"error": "The site example.org does not exist."}`. The status is `400` for a wrong query, `401` for a wrong key and `404` for an unknown site. The errors of `/api/v1/events` are plain text.
+An error is JSON: `{"error": "The site example.org does not exist."}`. The status is `400` for a wrong query, `401` for a wrong key, `403` for a key that only reads, and `404` for an unknown site. The errors of `/api/v1/events` are plain text.

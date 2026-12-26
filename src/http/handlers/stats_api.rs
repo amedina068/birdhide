@@ -80,7 +80,7 @@ pub async fn scope(request: &Request) -> laravel::Result<Option<Scope>> {
 }
 
 /// A site that the key cannot read gets the answer of an unknown site.
-async fn find(scope: Scope, domain: Option<&str>) -> laravel::Result<Result<Site, Response>> {
+pub async fn find(scope: Scope, domain: Option<&str>) -> laravel::Result<Result<Site, Response>> {
     let Some(domain) = domain else {
         return Ok(Err(error(StatusCode::BAD_REQUEST, "The site is required.")));
     };
@@ -91,6 +91,6 @@ async fn find(scope: Scope, domain: Option<&str>) -> laravel::Result<Result<Site
         .ok_or_else(|| error(StatusCode::NOT_FOUND, &format!("The site {domain} does not exist."))))
 }
 
-fn error(status: StatusCode, message: &str) -> Response {
+pub fn error(status: StatusCode, message: &str) -> Response {
     Json(json!({ "error": message })).with_status(status).into_response()
 }
