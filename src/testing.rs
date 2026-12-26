@@ -19,6 +19,10 @@ pub fn configure() -> ApplicationBuilder {
             ("DB_CONNECTION", "sqlite"),
             ("DATABASE_URL", "sqlite::memory:"),
             ("GEOIP_DB", ""),
+            ("GOOGLE_CLIENT_ID", ""),
+            ("OIDC_CLIENT_ID", ""),
+            ("SSO_DOMAINS", ""),
+            ("SSO_ONLY", "false"),
             ("MAIL_MAILER", "log"),
             (
                 "IMPORT_DIR",

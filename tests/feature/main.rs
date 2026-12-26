@@ -10,6 +10,7 @@ mod reports;
 mod rollup;
 mod search;
 mod setup;
+mod sso;
 mod stats;
 mod transfers;
 mod two_factor;

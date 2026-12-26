@@ -11,12 +11,12 @@ use sha2::{Digest, Sha256};
 use super::{sessions, sites};
 use crate::models::User;
 use crate::models::user::Role;
-use crate::two_factor;
+use crate::{sso, two_factor};
 
 const LIFETIME: i64 = 7 * 86_400;
 
 #[derive(db::FromRow)]
-struct Invitation {
+pub struct Invitation {
     id: i64,
     email: String,
     role: String,
@@ -57,7 +57,10 @@ pub async fn revoke(email: &str) -> laravel::Result<()> {
 pub async fn show(Params(token): Params<String>) -> laravel::Result<Page> {
     let email = find(&token).await?.map(|invitation| invitation.email);
 
-    Ok(inertia::render("Invitation", props! { token, email }))
+    Ok(inertia::render(
+        "Invitation",
+        props! { token, email, providers => sso::buttons() },
+    ))
 }
 
 #[laravel::input]
@@ -76,16 +79,30 @@ pub async fn accept(
     let Some(invitation) = find(&token).await? else {
         return Ok(redirect!(show, token));
     };
+    let Some(user) = use_up(invitation, input.password).await? else {
+        return Ok(redirect!(show, token));
+    };
+    // The link replaces the password only. A person with a second step logs in with both steps.
+    if two_factor::is_on(&user).await? || sso::is_required(user.role) {
+        return Ok(redirect!(sessions::create));
+    }
+    auth.login(&user).remember(true).await?;
+
+    Ok(redirect!(sites::index))
+}
+
+/// Give the access of the invitation to its person. Returns `None` when another request used the invitation.
+pub async fn use_up(invitation: Invitation, password: Password) -> laravel::Result<Option<User>> {
     let role: Role = serde_json::from_value(invitation.role.into())?;
     let id = invitation.id;
     // The first request that deletes the row has the invitation.
     if db::query!("DELETE FROM invitations WHERE id = {id}").delete().await? == 0 {
-        return Ok(redirect!(show, token));
+        return Ok(None);
     }
     let email = invitation.email.as_str();
     let user = if let Some(mut user) = User::query().filter(User::email.eq(email)).first().await? {
         update!(user {
-            password: input.password,
+            password: password,
             role,
             all_sites: invitation.all_sites
         })
@@ -95,7 +112,7 @@ pub async fn accept(
         create!(User {
             name: email,
             email,
-            password: input.password,
+            password: password,
             role,
             all_sites: invitation.all_sites
         })
@@ -103,13 +120,8 @@ pub async fn accept(
     };
     user.set_sites(&serde_json::from_str::<Vec<i64>>(&invitation.sites)?)
         .await?;
-    // The link replaces the password only. A person with a second step logs in with both steps.
-    if two_factor::is_on(&user).await? {
-        return Ok(redirect!(sessions::create));
-    }
-    auth.login(&user).remember(true).await?;
 
-    Ok(redirect!(sites::index))
+    Ok(Some(user))
 }
 
 pub async fn destroy(Params(id): Params<i64>) -> laravel::Result<Redirect> {
@@ -118,6 +130,17 @@ pub async fn destroy(Params(id): Params<i64>) -> laravel::Result<Redirect> {
     inertia::flash("toast", "Invitation canceled.")?;
 
     Ok(Redirect::back())
+}
+
+pub async fn find_by_email(email: &str) -> laravel::Result<Option<Invitation>> {
+    let now = laravel::now().timestamp().as_second();
+    let found: Vec<Invitation> = db::query!(
+        "SELECT id, email, role, all_sites, sites FROM invitations WHERE email = {email} AND expires_at > {now}"
+    )
+    .select_as()
+    .await?;
+
+    Ok(found.into_iter().next())
 }
 
 async fn find(token: &str) -> laravel::Result<Option<Invitation>> {

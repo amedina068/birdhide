@@ -6,7 +6,9 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
 use super::sites;
+use crate::config::sso::Sso;
 use crate::models::User;
+use crate::sso;
 use crate::two_factor::{self, Answer};
 
 /// The key of the session, and the seconds that the person has for the second step.
@@ -25,7 +27,10 @@ pub struct Login {
 
 #[laravel::auth::page(login)]
 pub async fn create() -> Page {
-    inertia::render("Login", props! {})
+    inertia::render(
+        "Login",
+        props! { providers => sso::buttons(), only_providers => laravel::config().section::<Sso>().only },
+    )
 }
 
 pub async fn store(auth: Auth<User>, request: ValidRequest<Login>) -> laravel::Result<Redirect> {
@@ -40,14 +45,25 @@ pub async fn store(auth: Auth<User>, request: ValidRequest<Login>) -> laravel::R
     };
     rate_limit::clear(&attempts).await?;
 
+    if sso::is_required(user.role) {
+        invalid!(email => "This server has no password login. Use the button of your organization.");
+    }
+    if user.provider.is_some() && two_factor::is_required().await? && !two_factor::is_on(&user).await? {
+        invalid!(email => "Use the button of your organization. The password login needs a second step on this server.");
+    }
     if two_factor::is_on(&user).await? {
-        let expires_at = laravel::now().timestamp().as_second() + CODE_TIME;
-        session.put(PENDING, (user.id, expires_at));
+        wait_for_code(&session, &user);
         return Ok(redirect!(create_code));
     }
     auth.login(&user).remember(true).await?;
 
     Ok(Redirect::intended(sites::index, ()))
+}
+
+/// The person did the first step in this session.
+pub fn wait_for_code(session: &Session, user: &User) {
+    let expires_at = laravel::now().timestamp().as_second() + CODE_TIME;
+    session.put(PENDING, (user.id, expires_at));
 }
 
 /// The second step. Without a correct password in this session, the page does not open.

@@ -1,12 +1,21 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Field } from '@/components/field';
+import { type Provider, ProviderButtons } from '@/components/provider-buttons';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/layouts/app-layout';
 import { sessionExpired } from '@/lib/session';
 
-export default function Login() {
+interface Props {
+    providers: Provider[];
+    /** Only an administrator can use a password. */
+    only_providers: boolean;
+}
+
+export default function Login({ providers, only_providers }: Props) {
     const [expired] = useState(sessionExpired);
+    const [withPassword, setWithPassword] = useState(!only_providers || providers.length === 0);
+    const { refused } = usePage().flash;
 
     return (
         <main className="flex min-h-screen items-center justify-center p-4">
@@ -21,26 +30,44 @@ export default function Login() {
                                 Your session ended. The server did not save your last change.
                             </p>
                         )}
-                        <Field
-                            label="Email"
-                            name="email"
-                            type="email"
-                            autoComplete="username"
-                            required
-                            autoFocus
-                            error={errors.email}
-                        />
-                        <Field
-                            label="Password"
-                            name="password"
-                            type="password"
-                            autoComplete="current-password"
-                            required
-                            error={errors.password}
-                        />
-                        <Button type="submit" pending={processing}>
-                            Log in
-                        </Button>
+                        {typeof refused === 'string' && (
+                            <p role="alert" className="text-destructive text-sm">
+                                {refused}
+                            </p>
+                        )}
+                        {providers.length > 0 && <ProviderButtons providers={providers} />}
+                        {!withPassword && (
+                            <Button type="button" variant="ghost" onClick={() => setWithPassword(true)}>
+                                Log in as an administrator
+                            </Button>
+                        )}
+                        {withPassword && (
+                            <>
+                                {providers.length > 0 && (
+                                    <p className="text-muted-foreground text-center text-sm">or with your password</p>
+                                )}
+                                <Field
+                                    label="Email"
+                                    name="email"
+                                    type="email"
+                                    autoComplete="username"
+                                    required
+                                    autoFocus={providers.length === 0 || only_providers}
+                                    error={errors.email}
+                                />
+                                <Field
+                                    label="Password"
+                                    name="password"
+                                    type="password"
+                                    autoComplete="current-password"
+                                    required
+                                    error={errors.password}
+                                />
+                                <Button type="submit" pending={processing}>
+                                    Log in
+                                </Button>
+                            </>
+                        )}
                     </>
                 )}
             </Form>

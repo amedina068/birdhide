@@ -5,7 +5,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::{crypt, db};
 use sha2::{Digest, Sha256};
 
-use crate::models::User;
+use crate::models::{User, setting};
 
 const STEP: i64 = 30;
 const RECOVERY_CODES: usize = 8;
@@ -26,6 +26,26 @@ pub async fn is_on(user: &User) -> laravel::Result<bool> {
         .await?;
 
     Ok(found.is_some())
+}
+
+/// The name of the setting that each person must have a second step.
+const REQUIRED: &str = "two_factor_required";
+
+pub async fn is_required() -> laravel::Result<bool> {
+    Ok(setting::get(REQUIRED).await?.is_some())
+}
+
+pub async fn set_required(required: bool) -> laravel::Result<()> {
+    if required {
+        setting::set(REQUIRED, "1").await
+    } else {
+        setting::delete(REQUIRED).await
+    }
+}
+
+/// `true` when the person must add a second step before Plume opens. The provider does this for its own people.
+pub async fn is_missing(user: &User) -> laravel::Result<bool> {
+    Ok(user.provider.is_none() && is_required().await? && !is_on(user).await?)
 }
 
 /// Store a new secret and return it. It has no effect before the person sends a code of it.

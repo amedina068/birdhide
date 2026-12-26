@@ -1,9 +1,16 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Field } from '@/components/field';
+import { type Provider, ProviderButtons } from '@/components/provider-buttons';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/layouts/app-layout';
 
-export default function Invitation({ token, email }: { token: string; email: string | null }) {
+interface Props {
+    token: string;
+    email: string | null;
+    providers: Provider[];
+}
+
+export default function Invitation({ token, email, providers }: Props) {
     if (email === null) {
         return (
             <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
@@ -33,9 +40,17 @@ export default function Invitation({ token, email }: { token: string; email: str
                     <>
                         <Logo />
                         <div className="grid gap-1">
-                            <h1 className="text-xl font-semibold">Choose a password</h1>
+                            <h1 className="text-xl font-semibold">
+                                {providers.length > 0 ? 'Choose how you log in' : 'Choose a password'}
+                            </h1>
                             <p className="text-muted-foreground text-sm wrap-anywhere">You then log in with {email}.</p>
                         </div>
+                        {providers.length > 0 && (
+                            <>
+                                <ProviderButtons providers={providers} />
+                                <p className="text-muted-foreground text-center text-sm">or with a password</p>
+                            </>
+                        )}
                         <input type="hidden" name="email" value={email} autoComplete="username" />
                         <Field
                             label="Password"

@@ -5,12 +5,11 @@ use laravel::{Application, inertia, model};
 use tower_http::compression::CompressionLayer;
 
 use crate::config::plume::Plume;
-use crate::http::middleware::{HandleInertiaRequests, cache_assets, private_pages};
+use crate::http::middleware::{HandleInertiaRequests, cache_assets, private_pages, second_step};
 use crate::import::queue;
 use crate::models::User;
-use crate::smtp::{SmtpSettings, SmtpTransport};
 use crate::stats::rollup;
-use crate::{alerts, backup, reports, retention, routes};
+use crate::{alerts, backup, reports, retention, routes, sso};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -21,9 +20,7 @@ pub fn configure() -> ApplicationBuilder {
             auth.session::<model::Users<User>>().remember_for(90.days());
         })
         .with_services(|app| {
-            app.mail().extend("smtp", async |_, mailer| {
-                Ok(SmtpTransport::new(mailer.settings::<SmtpSettings>()?.clone()))
-            });
+            app.social().extend(sso::OIDC, |_| sso::Oidc);
         })
         .with_routing(|routing, _| {
             routing
@@ -70,6 +67,7 @@ pub fn configure() -> ApplicationBuilder {
             middleware.web(|web| {
                 web.append(private_pages);
                 web.append(inertia::middleware(HandleInertiaRequests));
+                web.append(second_step);
             });
         })
 }

@@ -11,6 +11,7 @@ use serde::Serialize;
 use super::invitations;
 use crate::models::user::Role;
 use crate::models::{Site, User};
+use crate::two_factor;
 
 #[derive(Serialize)]
 struct Person {
@@ -19,6 +20,9 @@ struct Person {
     role: Role,
     all_sites: bool,
     sites: Vec<i64>,
+    /// The login provider of the person, or `None` for a password.
+    provider: Option<String>,
+    two_factor: bool,
 }
 
 #[derive(Serialize)]
@@ -43,10 +47,12 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     for person in User::query().order_by(User::email.asc()).get().await? {
         people.push(Person {
             sites: person.site_ids().await?.unwrap_or_default(),
+            two_factor: two_factor::is_on(&person).await?,
             id: person.id,
             email: person.email,
             role: person.role,
             all_sites: person.all_sites,
+            provider: person.provider,
         });
     }
     let sites: Vec<SiteName> = Site::query()
@@ -68,7 +74,14 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     Ok(inertia::render(
         "People",
-        props! { people, sites, invited, me => user.id },
+        props! {
+            people,
+            sites,
+            invited,
+            me => user.id,
+            two_factor => two_factor::is_on(&user).await?,
+            two_factor_required => two_factor::is_required().await?,
+        },
     ))
 }
 
@@ -104,6 +117,31 @@ pub async fn store(
         None => invitations::invite(&input.email, input.role, input.all_sites, &input.sites).await?,
     };
     inertia::flash("link", link)?;
+
+    Ok(Redirect::back())
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Security {
+    required: bool,
+}
+
+/// Each person must use the two-step login, or not.
+pub async fn secure(
+    Authenticated(me): Authenticated<User>,
+    Valid(input): Valid<Security>,
+) -> laravel::Result<Redirect> {
+    if input.required && me.provider.is_none() && !two_factor::is_on(&me).await? {
+        invalid!(required => "Turn on your own two-step login first, on the account page.");
+    }
+    two_factor::set_required(input.required).await?;
+    let message = if input.required {
+        "Each person must use the two-step login now."
+    } else {
+        "The two-step login is optional now."
+    };
+    inertia::flash("toast", message)?;
 
     Ok(Redirect::back())
 }

@@ -46,7 +46,7 @@ pub async fn examine() -> laravel::Result<Vec<Finding>> {
         .any(|site| !(site.weekly_to.is_empty() && site.monthly_to.is_empty() && site.alert_to.is_empty()));
     if sends_mail && config.mail.default == "log" {
         findings.push(Problem(
-            "A site has email reports, but MAIL_MAILER is `log`. Set MAIL_MAILER=smtp and MAIL_HOST.".to_owned(),
+            "A site has email reports, but MAIL_MAILER is `log`. Set MAIL_MAILER to `ses` or `resend`.".to_owned(),
         ));
     }
 

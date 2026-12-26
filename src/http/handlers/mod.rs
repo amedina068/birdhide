@@ -13,6 +13,7 @@ pub mod sessions;
 pub mod setup;
 pub mod site_settings;
 pub mod sites;
+pub mod sso;
 pub mod stats_api;
 pub mod tracker;
 pub mod transfers;

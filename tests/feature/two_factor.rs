@@ -12,7 +12,7 @@ fn code(secret: &str) -> String {
 }
 
 /// Turn the second step on and return the secret and the recovery codes.
-async fn turn_on(user: &User) -> laravel::Result<(String, Vec<String>)> {
+pub async fn turn_on(user: &User) -> laravel::Result<(String, Vec<String>)> {
     let secret = two_factor::start(user).await?;
     let codes = two_factor::confirm(user, &code(&secret)).await?;
 

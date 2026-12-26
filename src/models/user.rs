@@ -32,6 +32,10 @@ pub struct User {
     pub password: PasswordHash,
     pub role: Role,
     pub all_sites: bool,
+    /// The login provider, and the ID of the person there.
+    pub provider: Option<String>,
+    #[serde(skip)]
+    pub provider_id: Option<String>,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,

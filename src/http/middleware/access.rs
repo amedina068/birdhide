@@ -2,7 +2,25 @@ use laravel::auth::Authenticated;
 use laravel::http::{HeaderValue, Next, Request, Response, middleware};
 use laravel::prelude::*;
 
+use crate::http::handlers::api_keys;
 use crate::models::{Site, SitePolicy, User};
+use crate::two_factor;
+
+/// The addresses that a person needs to add the second step.
+const SECOND_STEP: &[&str] = &["/account", "/account/two-factor", "/account/password", "/logout"];
+
+/// If the server requires the two-step login, a person without it can open only the account page.
+#[middleware]
+pub async fn second_step(request: Request, next: Next) -> laravel::Result<Response> {
+    if !SECOND_STEP.contains(&request.path())
+        && let Some(user) = request.user::<User>().await?
+        && two_factor::is_missing(&user).await?
+    {
+        return Ok(redirect!(api_keys::index).into_response());
+    }
+
+    Ok(next.run(request).await)
+}
 
 /// Lets only an administrator continue.
 #[middleware]

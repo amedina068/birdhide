@@ -7,7 +7,7 @@ use laravel::time::ToSpan;
 
 use crate::http::handlers::{
     api_keys, funnels, goals, invitations, passwords, people, reports, search_console, segments, sessions, setup,
-    site_settings, sites, transfers, two_factor_settings,
+    site_settings, sites, sso, transfers, two_factor_settings,
 };
 use crate::http::middleware::{admin_only, can_edit_site};
 
@@ -25,6 +25,10 @@ pub fn routes(route: &mut Router) {
         route
             .post("/login/code", sessions::store_code)
             .middleware(Throttle::per_minute(10).bucket("login-code"));
+        route.get("/auth/{provider}/redirect", sso::create);
+        route
+            .get("/auth/{provider}/callback", sso::store)
+            .middleware(Throttle::per_minute(20).bucket("sso"));
         route.get("/setup", setup::create);
         route.post("/setup", setup::store);
     });
@@ -91,6 +95,7 @@ pub fn routes(route: &mut Router) {
             route.delete("/sites/{site}", sites::destroy);
             route.get("/people", people::index);
             route.post("/people", people::store);
+            route.put("/people/security", people::secure);
             route.put("/people/{id}", people::update);
             route.delete("/people/{id}", people::destroy);
             route.delete("/people/invitations/{id}", invitations::destroy);

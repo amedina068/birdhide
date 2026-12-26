@@ -14,6 +14,10 @@ import { formatDate } from '@/lib/format';
 interface Props {
     /** The login has a second step. */
     two_factor: boolean;
+    /** Each person of this server must have a second step. */
+    two_factor_required: boolean;
+    /** The login provider of the person. */
+    provider: string | null;
     /** Only an administrator gets the keys and the connection. */
     keys?: { name: string; created_at: number; site: string | null }[];
     /** The domains of the sites. */
@@ -24,13 +28,20 @@ interface Props {
 /** A select item cannot have an empty value. A domain never has this text. */
 const ALL_SITES = '*';
 
-export default function Account({ two_factor, keys, sites = [], search }: Props) {
+export default function Account({ two_factor, two_factor_required, provider, keys, sites = [], search }: Props) {
     const { token } = usePage().flash;
+    // An administrator keeps a password for the time when the provider has a fault.
+    const hasPassword = !provider || !!keys;
 
     return (
         <AppLayout>
             <Head title="Account" />
             <h1 className="mt-4 mb-6 text-2xl font-semibold tracking-tight">Account</h1>
+            {two_factor_required && !two_factor && !provider && (
+                <p role="status" className="bg-accent mb-6 max-w-2xl rounded-md px-3 py-2 text-sm">
+                    This server requires the two-step login. Set it up here to open Plume.
+                </p>
+            )}
             <div className="grid max-w-2xl grid-cols-1 gap-6">
                 {keys && (
                     <Card>
@@ -91,56 +102,58 @@ export default function Account({ two_factor, keys, sites = [], search }: Props)
                     </Card>
                 )}
                 {keys && <SearchConsole account={search} />}
-                <TwoFactor on={two_factor} />
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Password</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Form
-                            action="/account/password"
-                            method="put"
-                            resetOnSuccess
-                            resetOnError
-                            options={{ preserveScroll: true }}
-                            className="grid gap-4"
-                        >
-                            {({ errors, processing }) => (
-                                <>
-                                    <Field
-                                        label="Current password"
-                                        name="current_password"
-                                        type="password"
-                                        autoComplete="current-password"
-                                        required
-                                        error={errors.current_password}
-                                    />
-                                    <Field
-                                        label="New password"
-                                        name="password"
-                                        type="password"
-                                        autoComplete="new-password"
-                                        minLength={10}
-                                        required
-                                        hint="Use 10 characters or more."
-                                        error={errors.password}
-                                    />
-                                    <Field
-                                        label="Repeat the new password"
-                                        name="password_confirmation"
-                                        type="password"
-                                        autoComplete="new-password"
-                                        required
-                                        error={errors.password_confirmation}
-                                    />
-                                    <Button type="submit" pending={processing} className="justify-self-start">
-                                        Change password
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
-                    </CardContent>
-                </Card>
+                {hasPassword && <TwoFactor on={two_factor} required={two_factor_required} />}
+                {hasPassword && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Password</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Form
+                                action="/account/password"
+                                method="put"
+                                resetOnSuccess
+                                resetOnError
+                                options={{ preserveScroll: true }}
+                                className="grid gap-4"
+                            >
+                                {({ errors, processing }) => (
+                                    <>
+                                        <Field
+                                            label="Current password"
+                                            name="current_password"
+                                            type="password"
+                                            autoComplete="current-password"
+                                            required
+                                            error={errors.current_password}
+                                        />
+                                        <Field
+                                            label="New password"
+                                            name="password"
+                                            type="password"
+                                            autoComplete="new-password"
+                                            minLength={10}
+                                            required
+                                            hint="Use 10 characters or more."
+                                            error={errors.password}
+                                        />
+                                        <Field
+                                            label="Repeat the new password"
+                                            name="password_confirmation"
+                                            type="password"
+                                            autoComplete="new-password"
+                                            required
+                                            error={errors.password_confirmation}
+                                        />
+                                        <Button type="submit" pending={processing} className="justify-self-start">
+                                            Change password
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
         </AppLayout>
     );

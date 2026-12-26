@@ -8,14 +8,9 @@ services:
         environment:
             # The public URL of this server.
             APP_URL: ${APP_URL:-http://localhost:8080}
-            # The mailer can be smtp, ses or resend. See the README.
+            # The mailer can be ses or resend. See the README.
             MAIL_MAILER: ${MAIL_MAILER:-log}
             MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-plume@example.com}
-            MAIL_HOST: ${MAIL_HOST:-}
-            MAIL_PORT: ${MAIL_PORT:-}
-            MAIL_USERNAME: ${MAIL_USERNAME:-}
-            MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-            MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-}
             AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
             AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
             AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}

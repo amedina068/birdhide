@@ -140,12 +140,9 @@ Plume sends the reports and the alerts with the mailer in `MAIL_MAILER`. The def
 
 | `MAIL_MAILER` | Other variables |
 |---|---|
-| `smtp` | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` |
 | `ses` | `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. A server with an IAM role needs only the region. |
 | `resend` | `RESEND_API_KEY` |
 | `failover` | The variables of `resend` and `ses`. Plume uses SES if Resend has an error. |
-
-`smtp` operates with each provider that has SMTP, for example Postmark, Mailgun or your own server. The default port is 587. `MAIL_ENCRYPTION` can be `tls` (STARTTLS, the default), `ssl` or `none`. Port 465 uses `ssl` by default.
 
 To examine the configuration, run `plume mail:test you@example.com`.
 
@@ -222,6 +219,29 @@ An administrator invites people on the page **People**. The page gives a link th
 Each person can turn on the two-step login in the account page. Then the login asks for a code from an authenticator app.
 
 An API key can read all sites, or only one site. Only an administrator can create one.
+
+An administrator can require the two-step login on the **People** page. A person without it can then open only the account page.
+
+### Single sign-on
+
+People can log in with Google, Microsoft, or a server with OpenID Connect, for example Okta, Keycloak or Authentik. Plume does not have SAML.
+
+1. Create an OAuth client at the provider.
+2. Set its redirect address to `https://stats.example.com/auth/google/callback`. For the other providers, replace `google` with `microsoft` or `oidc`.
+3. Set the variables of the provider, then start the container again.
+
+| Provider | Variables |
+|---|---|
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT` (the ID of your organization). Add the optional claim `xms_edov` to the ID token. |
+| OpenID Connect | `OIDC_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` (the name on the button) |
+
+The provider confirms the email address. A person with this address in Plume, or with an open invitation, gets the same access.
+
+- `SSO_DOMAINS=example.com` gives an account to each person with an email of this domain. The account is a viewer of all sites. Without this variable, only invited people can log in.
+- `SSO_ONLY=true` stops the password login of all people except the administrators.
+
+A session of this login ends after two hours with no activity. If you remove a person from the provider, also delete the person in Plume.
 
 ## Google Search Console
 
@@ -309,6 +329,7 @@ If the server is behind Cloudflare, Plume reads the country from the `CF-IPCount
 Plume does not have these functions:
 
 - Revenue goals
+- SMTP. The emails need Amazon SES or Resend.
 
 SQLite is a good fit for small and medium sites. For 80,000 events in one month, 1 CPU and 512 MB of memory are sufficient. For 1,000,000 events, use 2 CPUs and 2 GB. A report that needs more than 120 seconds stops with an error. See [the server size](docs/benchmarks.md).
 

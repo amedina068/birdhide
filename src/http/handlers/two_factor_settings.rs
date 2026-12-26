@@ -63,6 +63,9 @@ pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     Valid(_): Valid<CurrentPassword>,
 ) -> laravel::Result<Redirect> {
+    if two_factor::is_required().await? {
+        invalid!(current_password => "This server requires the two-step login.");
+    }
     two_factor::stop(&user).await?;
     inertia::flash("toast", "The login has one step now.")?;
 

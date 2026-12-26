@@ -12,7 +12,7 @@ interface Secret {
 }
 
 /** The second step of the login. The server sends the secret and the recovery codes one time. */
-export function TwoFactor({ on }: { on: boolean }) {
+export function TwoFactor({ on, required }: { on: boolean; required: boolean }) {
     const { two_factor, recovery_codes } = usePage().flash as { two_factor?: Secret; recovery_codes?: string[] };
     const [setup, setSetup] = useState<Secret | null>(null);
     const [codes, setCodes] = useState<string[] | null>(null);
@@ -79,6 +79,8 @@ export function TwoFactor({ on }: { on: boolean }) {
                             </div>
                         )}
                     </Form>
+                ) : on && required ? (
+                    <p className="text-muted-foreground text-sm">This server requires it.</p>
                 ) : (
                     <Form
                         key={String(on)}

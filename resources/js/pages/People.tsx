@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/format';
 
@@ -29,6 +30,8 @@ interface Access {
 interface Person extends Access {
     id: number;
     email: string;
+    provider: string | null;
+    two_factor: boolean;
 }
 
 interface Invited extends Omit<Access, 'sites'> {
@@ -49,6 +52,9 @@ interface Props {
     sites: SiteName[];
     invited: Invited[];
     me: number;
+    /** The two-step login of the administrator who reads this page. */
+    two_factor: boolean;
+    two_factor_required: boolean;
 }
 
 function scope(person: Access, sites: SiteName[]) {
@@ -57,7 +63,7 @@ function scope(person: Access, sites: SiteName[]) {
     return names.length ? names.join(', ') : 'No sites';
 }
 
-export default function People({ people, sites, invited, me }: Props) {
+export default function People({ people, sites, invited, me, two_factor, two_factor_required }: Props) {
     const { link, known } = usePage().flash;
     const [edited, setEdited] = useState<Person | null>(null);
     const [deleted, setDeleted] = useState<Person | null>(null);
@@ -88,7 +94,11 @@ export default function People({ people, sites, invited, me }: Props) {
                                             <span className="min-w-0 wrap-anywhere">{person.email}</span>
                                             <Badge variant="secondary">{ROLES[person.role][0]}</Badge>
                                         </p>
-                                        <p className="text-muted-foreground break-words">{scope(person, sites)}</p>
+                                        <p className="text-muted-foreground break-words">
+                                            {scope(person, sites)}
+                                            {person.two_factor && ' · Two-step login'}
+                                            {person.provider && ' · Login of the organization'}
+                                        </p>
                                     </div>
                                     {person.id === me ? (
                                         <span className="text-muted-foreground px-3">You</span>
@@ -116,6 +126,15 @@ export default function People({ people, sites, invited, me }: Props) {
                                 </li>
                             ))}
                         </ul>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Security</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <SecondStep on={two_factor_required} ready={two_factor} />
                     </CardContent>
                 </Card>
 
@@ -223,6 +242,50 @@ export default function People({ people, sites, invited, me }: Props) {
                 </DialogContent>
             </Dialog>
         </AppLayout>
+    );
+}
+
+/** The rule that each person must use the two-step login. */
+function SecondStep({ on, ready }: { on: boolean; ready: boolean }) {
+    const id = useId();
+    const { errors } = usePage().props;
+    const [saving, setSaving] = useState(false);
+
+    return (
+        <div className="flex items-start gap-3">
+            <div className="grid flex-1 gap-1">
+                <Label htmlFor={id}>Require the two-step login</Label>
+                <p id={`${id}-hint`} className="text-muted-foreground text-sm">
+                    A person without it can open only the account page.
+                    {!ready &&
+                        !on &&
+                        !errors.required &&
+                        ' Turn on your own two-step login first, on the account page.'}
+                </p>
+                {errors.required && (
+                    <p role="alert" className="text-destructive text-sm">
+                        {errors.required}
+                    </p>
+                )}
+            </div>
+            <Switch
+                id={id}
+                aria-describedby={`${id}-hint`}
+                checked={on}
+                disabled={saving}
+                onCheckedChange={(required) =>
+                    router.put(
+                        '/people/security',
+                        { required },
+                        {
+                            preserveScroll: true,
+                            onStart: () => setSaving(true),
+                            onFinish: () => setSaving(false),
+                        },
+                    )
+                }
+            />
+        </div>
     );
 }
 
