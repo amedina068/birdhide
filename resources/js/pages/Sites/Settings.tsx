@@ -448,7 +448,7 @@ function SiteForm({ site, link, active, open, sendsEmail, myAddress }: SiteFormP
                     {!sendsEmail && (
                         <p role="note" className="bg-accent rounded-md px-3 py-2 text-sm">
                             This server cannot send email yet, so no report and no alert goes out. The person who
-                            manages the server must set <code>MAIL_MAILER</code> and <code>RESEND_API_KEY</code>.
+                            manages the server must set <code>MAIL_MAILER</code>.
                         </p>
                     )}
                     <Field

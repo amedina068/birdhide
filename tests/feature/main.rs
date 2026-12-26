@@ -2,6 +2,7 @@ mod access;
 mod console;
 mod data_control;
 mod ingest;
+mod mail;
 mod manage;
 mod mcp;
 mod people;

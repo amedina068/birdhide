@@ -140,6 +140,6 @@ The import from Google Analytics needs a real key, so do not test it.
 
 ## Known limits
 
-- The email reports need a Resend account.
+- The email reports need a mailer: SMTP, Amazon SES or Resend.
 - Search Console and Google Analytics need a real Google key.
 - Plume has no revenue goals.

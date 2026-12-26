@@ -2,6 +2,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use laravel::console::{Console, command};
+use laravel::mail;
 use laravel::model::{create, update};
 use laravel::stream::TryStreamExt;
 use laravel::time::tz::TimeZone;
@@ -15,7 +16,7 @@ use crate::models::site::{is_domain, new_script_id, normalize_domain};
 use crate::models::user::Role;
 use crate::models::{Goal, Site, User, api_key};
 use crate::stats::rollup;
-use crate::{backup, demo, export, two_factor};
+use crate::{backup, demo, export, reports, two_factor};
 
 /// Print the URL of the page that creates the first user.
 #[command("setup:url")]
@@ -44,6 +45,28 @@ async fn run_doctor(console: &mut Console) -> laravel::Result<()> {
     }
     if problems > 0 {
         return Err(laravel::Error::msg(format!("Problems found: {problems}.")));
+    }
+
+    Ok(())
+}
+
+/// Send a test email with the mailer of this server.
+#[command("mail:test")]
+async fn test_mail(
+    /// The address that gets the email.
+    to: String,
+    console: &mut Console,
+) -> laravel::Result<()> {
+    let mailer = laravel::config().mail.default.clone();
+    mail::to(to.as_str())
+        .send(reports::TestMail {
+            url: laravel::config().app.url.to_string(),
+        })
+        .await?;
+    if mailer == "log" {
+        console.info("MAIL_MAILER is `log`, so the email is only in the log.");
+    } else {
+        console.info(format!("The mailer `{mailer}` accepted the email."));
     }
 
     Ok(())

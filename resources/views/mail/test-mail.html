@@ -1,0 +1,8 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>The email operates</h1>
+    <p>This Plume server can send reports and alerts.</p>
+    {{ mail.button("Open Plume", url) }}
+{% endblock %}

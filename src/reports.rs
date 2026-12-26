@@ -24,6 +24,12 @@ pub struct TrafficReport {
     pub url: String,
 }
 
+#[derive(Mailable)]
+#[mail(subject = "Test email from Plume")]
+pub struct TestMail {
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Total {
     pub name: &'static str,

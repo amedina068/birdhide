@@ -125,7 +125,7 @@ The script `birdhide.js` does not exist. Change the script tag to `plume.js`. Th
 |---|---|
 | `APP_DOMAIN` | The domain of the dashboard, with automatic HTTPS on the ports 80 and 443 |
 | `APP_URL` | The public URL, if another web server handles HTTPS |
-| `MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `RESEND_API_KEY` | The email reports. Set `MAIL_MAILER=resend`. |
+| `MAIL_MAILER`, `MAIL_FROM_ADDRESS` | The mailer and the sender of the emails. See [Email](#email). |
 | `BACKUP_DIR` | The folder of the daily backups. The default is `/data/backups`. An empty value stops the backups. |
 | `BACKUP_KEEP` | The number of daily backups. The default is 7. Each backup is a full, compressed copy of the database. |
 | `IMPORT_DIR` | The folder of the uploaded files that wait for their import. The default is `/data/imports`. |
@@ -133,6 +133,21 @@ The script `birdhide.js` does not exist. Change the script tag to `plume.js`. Th
 | `TRUSTED_PROXIES` | The networks of the proxies that can set `X-Forwarded-For`, divided by commas. By default, the private networks and Cloudflare. A new value replaces this list. |
 
 For `install.sh`, put them in a file and set `PLUME_ENV_FILE` to its path.
+
+### Email
+
+Plume sends the reports and the alerts with the mailer in `MAIL_MAILER`. The default is `log`, which sends no email.
+
+| `MAIL_MAILER` | Other variables |
+|---|---|
+| `smtp` | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` |
+| `ses` | `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. A server with an IAM role needs only the region. |
+| `resend` | `RESEND_API_KEY` |
+| `failover` | The variables of `resend` and `ses`. Plume uses SES if Resend has an error. |
+
+`smtp` operates with each provider that has SMTP, for example Postmark, Mailgun or your own server. The default port is 587. `MAIL_ENCRYPTION` can be `tls` (STARTTLS, the default), `ssl` or `none`. Port 465 uses `ssl` by default.
+
+To examine the configuration, run `plume mail:test you@example.com`.
 
 ### Commands
 
@@ -142,6 +157,7 @@ Run a command in the container, for example `docker exec plume plume site:add ex
 |---|---|
 | `setup:url` | Print the URL of the setup page |
 | `doctor` | Examine the installation and print the problems |
+| `mail:test <email>` | Send a test email |
 | `user:create` | Create an administrator, or change a password |
 | `user:one-step <email>` | Turn off the two-step login of a user who lost the phone and the recovery codes |
 | `site:add <domain>` | Add a site and print its script tag |
@@ -293,7 +309,6 @@ If the server is behind Cloudflare, Plume reads the country from the `CF-IPCount
 Plume does not have these functions:
 
 - Revenue goals
-- SMTP. The email reports need a Resend account.
 
 SQLite is a good fit for small and medium sites. For 80,000 events in one month, 1 CPU and 512 MB of memory are sufficient. For 1,000,000 events, use 2 CPUs and 2 GB. A report that needs more than 120 seconds stops with an error. See [the server size](docs/benchmarks.md).
 

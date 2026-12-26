@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Plume sends email with SMTP, Amazon SES or Resend. Before, it had only Resend.
+- The command `mail:test` sends a test email.
+
 ## [0.5.0] - 2026-12-25
 
 ### Added

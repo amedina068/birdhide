@@ -15,6 +15,7 @@ pub mod reports;
 pub mod retention;
 pub mod routes;
 pub mod search;
+pub mod smtp;
 pub mod stats;
 pub mod testing;
 pub mod two_factor;

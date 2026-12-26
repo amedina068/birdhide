@@ -8,6 +8,7 @@ use crate::config::plume::Plume;
 use crate::http::middleware::{HandleInertiaRequests, cache_assets, private_pages};
 use crate::import::queue;
 use crate::models::User;
+use crate::smtp::{SmtpSettings, SmtpTransport};
 use crate::stats::rollup;
 use crate::{alerts, backup, reports, retention, routes};
 
@@ -18,6 +19,11 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>().remember_for(90.days());
+        })
+        .with_services(|app| {
+            app.mail().extend("smtp", async |_, mailer| {
+                Ok(SmtpTransport::new(mailer.settings::<SmtpSettings>()?.clone()))
+            });
         })
         .with_routing(|routing, _| {
             routing
