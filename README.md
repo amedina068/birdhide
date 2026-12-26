@@ -255,6 +255,26 @@ The provider confirms the email address. A person with this address in Plume, or
 
 A session of this login ends after two hours with no activity. If you remove a person from the provider, also delete the person in Plume.
 
+## Share a dashboard
+
+There are three ways to show the reports of a site:
+
+- **People:** Invite a person. The person sees the revenue and the notes.
+- **A shared link:** In the settings of the site, open "Shared links" and create a link. Each person with the link can read the reports with no account. You can also embed the dashboard in another page. If you delete the link, it stops at once.
+- **A public dashboard:** All people can read the reports at the address of the site.
+
+A shared link has no password and no end date. Its address contains a secret token. Send it only to the correct person.
+
+If you have more than one site, "All sites" shows the sum of the sites that you can open. This dashboard has no revenue, funnels and journeys, because they belong to one site. A person who visits two of your sites counts two times.
+
+## Notes, funnels and journeys
+
+- **Notes:** A note puts a text on one day of the chart, for example the launch of a product. The [API](docs/api.md) can add a note after each deployment.
+- **Funnels:** A funnel counts the visitors that reach each step. It can have one of three rules: in order, strict or flexible.
+- **Journeys:** Select a page or an event to see what the visitors do after it, or before it. Then select the next action to go deeper.
+
+A visitor ID changes each day. Thus, a funnel counts only the steps of one day, and a journey shows one visit.
+
 ## Google Search Console
 
 The dashboard can show the search terms that people use in Google to find a site.

@@ -138,8 +138,27 @@ The import from Google Analytics needs a real key, so do not test it.
 1. Use a light and a dark theme of the system. Expected: all pages are easy to read.
 2. Use paths, sources and properties with emoji, Chinese and Arabic text. Expected: they show correctly.
 
+### F19 Revenue and notes
+
+1. Send an event with `revenue`. Expected: the dashboard shows the total, the average, and the revenue of each source and goal.
+2. Add a note to a day. Expected: the chart has a mark on this day, and the tooltip shows the text.
+3. Open the public dashboard with no account. Expected: no revenue and no notes.
+
+### F20 Shared links and all sites
+
+1. Create a shared link in the settings. Open it with no account. Expected: the reports of this site only.
+2. Embed the link in another page. Expected: the dashboard works in the frame.
+3. Delete the link. Expected: the address answers "Not Found".
+4. Open "All sites" with two or more sites. Expected: the sum of the sites that this person can open.
+
+### F21 Funnels and journeys
+
+1. Add one funnel of each kind with the same steps. Expected: the numbers obey the rule of each kind.
+2. In the Goals panel, open "Journeys" and select a page. Expected: the next actions, with the visits that end there.
+3. Select "Before". Expected: the actions before this page.
+
 ## Known limits
 
 - The email reports need a mailer: Amazon SES or Resend.
 - Search Console and Google Analytics need a real Google key.
-- Plume has no revenue goals.
+- A shared link has no password.

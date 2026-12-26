@@ -15,6 +15,8 @@ Plume is a small self-hosted web analytics server. It is a Laravel for Rust appl
 - `src/ingest/` — Turns one event into a visit row and an event row. It has the bot list, the sources and the visitor hash.
 - `src/stats/` — The query engine. It merges `visits`, `events` and `imported`.
 - `src/stats/rollup.rs` — The daily and monthly totals. A tick in the server builds them. A query with a filter reads the visits instead. `tests/feature/rollup.rs` compares the two.
+- `src/stats/funnel.rs` and `src/stats/journey.rs` — The funnels and the journeys. They read the events in order.
+- `src/http/handlers/reports.rs` — The reports of a site. `all_sites.rs` and `share_links.rs` use the same functions. A `Reader` tells what the person can see.
 - `src/import/` and `src/export.rs` — Plausible files, Google Analytics 4, and the CSV export. `queue.rs` runs the imports in the background.
 - `src/http/handlers/mcp.rs` — The MCP server for AI agents. It only reads data.
 - `src/http/handlers/setup.rs` — The page that creates the first user.

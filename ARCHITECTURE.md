@@ -15,6 +15,8 @@ One Rust process serves the script, the APIs, the dashboard and the MCP server. 
 | `imported` | The sums of one day, one report and one value from another tool |
 | `salts` | The random salts of today and yesterday |
 | `goals`, `funnels`, `segments` | The configuration of the reports |
+| `notes` | The texts of the chart |
+| `share_links` | The name and the token of each shared link. The settings show the address again, so the token is text. |
 | `api_keys` | The SHA-256 hash of each API key |
 | `sent_reports` | The reports and the alerts that the server sent, so it sends no email two times |
 

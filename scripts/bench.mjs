@@ -195,7 +195,7 @@ function seed(events) {
         FROM (SELECT i, random() AS visitor, ${first} + i * ${YEAR} / ${visits} AS at,
             ${page} AS page,
             ${pick(sources)} AS source, ${pick(places)} AS place, ${pick(agents)} AS agent FROM n);
-        INSERT INTO events
+        INSERT INTO events (id, site_id, visit_id, visitor, at, name, hostname, path, props, scroll, engaged)
         SELECT v.id * 2 - 1 + s.step, 1, v.id, v.visitor, v.started_at + s.step * 60,
             CASE WHEN s.step = 1 AND v.id % 20 = 0 THEN 'Signup' ELSE 'pageview' END, v.hostname,
             CASE s.step WHEN 0 THEN v.entry_page ELSE ${page} END, NULL, abs(random() % 100), 30000
