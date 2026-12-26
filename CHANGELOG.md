@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added
 
 - A site can exclude IP addresses and pages. Plume does not store their events.
@@ -137,7 +139,8 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/amedina068/plume-analytics/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/amedina068/plume-analytics/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/amedina068/plume-analytics/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/amedina068/plume-analytics/compare/v0.2.0...v0.3.0
