@@ -17,7 +17,7 @@ import { formatTime } from '@/lib/format';
 
 /** The texts of the chart. A person who can change the site can add and delete them. */
 export function Notes({ site, notes, canEdit }: { site: Site; notes: Note[]; canEdit: boolean }) {
-    const url = `/sites/${site.domain}/notes`;
+    const url = `${site.base}/notes`;
     const today = new Date().toLocaleDateString('sv', { timeZone: site.timezone });
     const { data, setData, post, processing, errors, reset } = useForm({ day: today, text: '' });
     if (!canEdit && notes.length === 0) return null;

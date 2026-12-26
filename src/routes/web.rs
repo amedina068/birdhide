@@ -6,8 +6,8 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 
 use crate::http::handlers::{
-    api_keys, funnels, goals, invitations, notes, passwords, people, reports, search_console, segments, sessions,
-    setup, site_settings, sites, sso, transfers, two_factor_settings,
+    all_sites, api_keys, funnels, goals, invitations, notes, passwords, people, reports, search_console, segments,
+    sessions, setup, share_links, site_settings, sites, sso, transfers, two_factor_settings,
 };
 use crate::http::middleware::{admin_only, can_edit_site};
 
@@ -43,7 +43,13 @@ pub fn routes(route: &mut Router) {
             route.post("/sites/{site}/query", reports::show);
             route.post("/sites/{site}/properties", reports::properties);
             route.post("/sites/{site}/funnels/{id}", reports::funnel);
+            route.post("/share/{token}/query", share_links::query);
+            route.post("/share/{token}/properties", share_links::properties);
+            route.post("/share/{token}/funnels/{id}", share_links::funnel);
         });
+
+    route.get("/share/{token}", share_links::show);
+    route.get("/share/{token}/current", share_links::current);
 
     // A link works with or without a session. The token is the permission.
     route.get("/invitations/{token}", invitations::show);
@@ -54,6 +60,15 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
         route.get("/", sites::index);
         route.get("/sites", sites::names);
+        route.get("/all", all_sites::show);
+        route.get("/all/current", all_sites::current);
+        route
+            .middleware(Timeout::after(REPORT_TIME))
+            .middleware(Throttle::per_minute(300).bucket("reports"))
+            .group(|route| {
+                route.post("/all/query", all_sites::query);
+                route.post("/all/properties", all_sites::properties);
+            });
         route.post("/sites/{site}/searches", reports::searches);
         route.get("/account", api_keys::index);
         route
@@ -75,6 +90,8 @@ pub fn routes(route: &mut Router) {
             route.delete("/sites/{site}/goals/{id}", goals::destroy);
             route.post("/sites/{site}/funnels", funnels::store);
             route.delete("/sites/{site}/funnels/{id}", funnels::destroy);
+            route.post("/sites/{site}/links", share_links::store);
+            route.delete("/sites/{site}/links/{id}", share_links::destroy);
             route.post("/sites/{site}/notes", notes::store);
             route.delete("/sites/{site}/notes/{id}", notes::destroy);
             route.post("/sites/{site}/segments", segments::store);

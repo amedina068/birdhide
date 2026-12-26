@@ -4,6 +4,10 @@ import type { Filter, Operator, Query } from './stats';
 
 export interface Site {
     domain: string;
+    /** The address of the reports, for example `/sites/example.com`. */
+    base: string;
+    /** The sum of all the sites. */
+    all?: boolean;
     timezone: string;
     public: boolean;
     currency: string;

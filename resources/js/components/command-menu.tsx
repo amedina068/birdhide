@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { Command, useCommandState } from 'cmdk';
-import { Calendar, Globe, Settings, Users } from 'lucide-react';
+import { Calendar, Globe, Layers, Settings, Users } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { PERIODS } from '@/lib/dashboard';
@@ -25,11 +25,11 @@ function NoResults() {
 export default function CommandMenu({ onClose }: { onClose: () => void }) {
     const { admin, site, can_edit } = usePage<{
         admin: boolean;
-        site?: { domain: string };
+        site?: { domain: string; base?: string };
         can_edit?: boolean;
     }>().props;
     const [sites, setSites] = useState<string[]>([]);
-    const dashboard = site ? `/sites/${site.domain}` : null;
+    const dashboard = site ? (site.base ?? `/sites/${site.domain}`) : null;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -84,6 +84,7 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
                         )}
                         <Command.Group heading="Sites" className={group}>
                             {sites.map((domain) => link(`/sites/${domain}`, <Globe />, domain))}
+                            {sites.length > 1 && link('/all', <Layers />, 'All sites')}
                             {link('/', <Globe />, 'Sites')}
                         </Command.Group>
                         <Command.Group heading="Pages" className={group}>

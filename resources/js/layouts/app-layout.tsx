@@ -25,8 +25,15 @@ export function Logo() {
 
 const CommandMenu = lazy(() => import('@/components/command-menu'));
 
-/** `rail` replaces the main links of the side bar. */
-export default function AppLayout({ children, rail }: { children: ReactNode; rail?: ReactNode }) {
+interface Props {
+    children: ReactNode;
+    /** It replaces the main links of the side bar. */
+    rail?: ReactNode;
+    /** Show no menus. A page in a frame of another site is only a report. */
+    bare?: boolean;
+}
+
+export default function AppLayout({ children, rail, bare }: Props) {
     const page = usePage<{ user: string | null; admin: boolean }>();
     const { user, admin } = page.props;
     const message = page.flash.toast;
@@ -40,7 +47,7 @@ export default function AppLayout({ children, rail }: { children: ReactNode; rai
     const [command, setCommand] = useState(false);
 
     useEffect(() => {
-        if (!user) return;
+        if (!user || bare) return;
         function press(event: KeyboardEvent) {
             if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return;
             event.preventDefault();
@@ -48,7 +55,7 @@ export default function AppLayout({ children, rail }: { children: ReactNode; rai
         }
         window.addEventListener('keydown', press);
         return () => window.removeEventListener('keydown', press);
-    }, [user]);
+    }, [user, bare]);
 
     const home = (
         <Link
@@ -58,6 +65,22 @@ export default function AppLayout({ children, rail }: { children: ReactNode; rai
             <Logo />
         </Link>
     );
+
+    if (bare) {
+        return (
+            <div className="mx-auto w-full max-w-[82rem] px-4 pb-6 sm:px-6 lg:px-8">
+                <main id="content">{children}</main>
+                <a
+                    href="https://plume.amedina.me"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-muted-foreground hover:text-foreground mt-6 inline-flex min-h-11 items-center text-xs"
+                >
+                    Measured with Plume, with no cookies
+                </a>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">

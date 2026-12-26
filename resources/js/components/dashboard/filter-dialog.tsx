@@ -24,7 +24,7 @@ export function FilterDialog({ site, view, change, filter, onClose }: Props) {
     const [text, setText] = useState(filter ? filter[2].map((value) => valueName(filter[0], value)).join(', ') : '');
     const [touched, setTouched] = useState(false);
     const others = view.filters.filter((other) => other[0] !== dimension && other !== filter);
-    const { data } = useReport(`/sites/${site.domain}/query`, {
+    const { data } = useReport(`${site.base}/query`, {
         metrics: ['visitors'],
         period: dateRange(view),
         by: [dimension],

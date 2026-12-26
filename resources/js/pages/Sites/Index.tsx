@@ -1,5 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { Globe, Plus } from 'lucide-react';
+import { Globe, Layers, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Field, TimezoneField } from '@/components/field';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +31,16 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
             <Head title="Sites" />
             <div className="mt-4 mb-6 flex items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold tracking-tight">Sites</h1>
-                {admin && sites.length > 0 && <AddSite />}
+                <div className="flex flex-wrap justify-end gap-2">
+                    {sites.length > 1 && (
+                        <Button variant="outline" asChild>
+                            <Link href="/all">
+                                <Layers /> All sites
+                            </Link>
+                        </Button>
+                    )}
+                    {admin && sites.length > 0 && <AddSite />}
+                </div>
             </div>
             {sites.length === 0 && !admin ? (
                 <p className="bg-card text-muted-foreground rounded-xl border px-6 py-16 text-center text-sm">

@@ -208,7 +208,8 @@ export function GoalsPanel({ funnels, className, ...props }: GoalsPanelProps) {
     const tabs: [string, string][] = [
         ['goals', 'Goals'],
         ['properties', 'Properties'],
-        ['funnels', 'Funnels'],
+        // A funnel belongs to one site.
+        ...(props.site.all ? [] : [['funnels', 'Funnels'] as [string, string]]),
     ];
 
     return (
@@ -233,7 +234,7 @@ function Empty({ children }: { children: ReactNode }) {
 function Properties(props: PanelProps) {
     const { site, view, tick } = props;
     const [selected, setSelected] = useState('');
-    const { data, error, retry } = useReport<string[]>(`/sites/${site.domain}/properties`, listQuery(view), tick);
+    const { data, error, retry } = useReport<string[]>(`${site.base}/properties`, listQuery(view), tick);
     if (error) return <Failure error={error} retry={retry} />;
     if (!data) return <Skeleton className="h-64" />;
     if (data.length === 0) return <Empty>The events of this period have no custom properties.</Empty>;
@@ -264,7 +265,7 @@ function listQuery(view: View) {
 function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
     const [selected, setSelected] = useState(String(funnels[0]?.id ?? ''));
     const { data, error, retry } = useReport<{ goal: string; visitors: number }[]>(
-        `/sites/${site.domain}/funnels/${selected}`,
+        `${site.base}/funnels/${selected}`,
         selected ? listQuery(view) : null,
         tick,
     );

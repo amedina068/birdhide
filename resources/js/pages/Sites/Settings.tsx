@@ -40,6 +40,7 @@ interface Props {
     goals: { id: number; path: string }[];
     funnels: { id: number; name: string; steps: string[] }[];
     segments: { id: number; name: string }[];
+    links: { id: number; name: string; token: string }[];
     app_url: string;
     /** The server can send email. */
     sends_email: boolean;
@@ -47,7 +48,7 @@ interface Props {
     my_address: string;
 }
 
-export default function Settings({ site, goals, funnels, segments, app_url, sends_email, my_address }: Props) {
+export default function Settings({ site, goals, funnels, segments, links, app_url, sends_email, my_address }: Props) {
     const { admin } = usePage<{ admin: boolean }>().props;
     const url = `/sites/${site.domain}`;
     const host = app_url.replace(/\/$/, '');
@@ -59,6 +60,7 @@ export default function Settings({ site, goals, funnels, segments, app_url, send
         ['goals', 'Goals'],
         ['funnels', 'Funnels'],
         ...(segments.length > 0 ? [['segments', 'Segments']] : []),
+        ['links', 'Shared links'],
         ['data', 'Import and export'],
         ...(admin ? [['delete', 'Delete site']] : []),
     ];
@@ -232,6 +234,49 @@ export default function Settings({ site, goals, funnels, segments, app_url, send
                                     />
                                 ))}
                             </Items>
+                        </Section>
+                    </Pane>
+                    <Pane id="links" active={active}>
+                        <Section
+                            title="Shared links"
+                            description="Each person with the link can read the reports, with no account. The link does not show the revenue, the notes and the segments."
+                        >
+                            {links.length > 0 && (
+                                <ul className="divide-y rounded-md border">
+                                    {links.map((link) => (
+                                        <SharedLink
+                                            key={link.id}
+                                            name={link.name}
+                                            address={`${host}/share/${link.token}`}
+                                            url={`${url}/links/${link.id}`}
+                                        />
+                                    ))}
+                                </ul>
+                            )}
+                            <Form
+                                action={`${url}/links`}
+                                method="post"
+                                resetOnSuccess
+                                options={{ preserveScroll: true }}
+                                onSuccess={() => open('links')}
+                            >
+                                {({ errors, processing }) => (
+                                    <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start">
+                                        <Field
+                                            label="Name of the link"
+                                            name="name"
+                                            placeholder="Client report"
+                                            hint="Only the people of this site see the name."
+                                            maxLength={100}
+                                            required
+                                            error={errors.name}
+                                        />
+                                        <Button type="submit" pending={processing} className="sm:mt-5">
+                                            Create link
+                                        </Button>
+                                    </div>
+                                )}
+                            </Form>
                         </Section>
                     </Pane>
                     <Pane id="data" active={active}>
@@ -527,6 +572,36 @@ function Item({ name, detail, action }: { name: string; detail?: string; action:
                 {detail && <p className="text-muted-foreground break-words">{detail}</p>}
             </div>
             {action}
+        </li>
+    );
+}
+
+function SharedLink({ name, address, url }: { name: string; address: string; url: string }) {
+    const [embed, setEmbed] = useState(false);
+    const frame = `<iframe src="${address}" title="Statistics" loading="lazy" style="width: 100%; height: 1600px; border: 0"></iframe>`;
+
+    return (
+        <li className="grid grid-cols-1 gap-2 px-3 py-2 text-sm">
+            <div className="flex items-center gap-1">
+                <p className="min-w-0 flex-1 font-medium wrap-anywhere">{name}</p>
+                <Button variant="ghost" size="sm" aria-expanded={embed} onClick={() => setEmbed(!embed)}>
+                    Embed
+                </Button>
+                <ConfirmButton
+                    name={`the link ${name}`}
+                    title={`Delete the link ${name}?`}
+                    description="The link and the pages that embed it stop at once."
+                    action="Delete the link"
+                    url={url}
+                />
+            </div>
+            <CopyBox text={address} />
+            {embed && (
+                <>
+                    <p className="text-muted-foreground">Put this code in your page to show the dashboard there.</p>
+                    <CopyBox text={frame} />
+                </>
+            )}
         </li>
     );
 }

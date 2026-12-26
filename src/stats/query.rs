@@ -350,6 +350,10 @@ impl Body {
         self.period == "all"
     }
 
+    pub fn comparison(&self) -> Option<String> {
+        self.compare.clone()
+    }
+
     /// `true` when the answer has amounts of money. The guests of a public site cannot read them.
     pub fn wants_revenue(&self) -> bool {
         self.metrics

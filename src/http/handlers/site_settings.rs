@@ -6,7 +6,7 @@ use laravel::validation::invalid;
 
 use crate::ingest::exclude;
 use crate::models::site::is_currency;
-use crate::models::{Funnel, Goal, Segment, Site};
+use crate::models::{Funnel, Goal, Segment, ShareLink, Site};
 use crate::reports;
 
 pub async fn edit(site: Site, request: Request) -> laravel::Result<Page> {
@@ -25,6 +25,11 @@ pub async fn edit(site: Site, request: Request) -> laravel::Result<Page> {
         .order_by(Segment::name.asc())
         .get()
         .await?;
+    let links = ShareLink::query()
+        .filter(ShareLink::site_id.eq(site.id))
+        .order_by(ShareLink::name.asc())
+        .get()
+        .await?;
     let config = laravel::config();
     let app_url = config.app.url.to_string();
     let sends_email = config.mail.default != "log";
@@ -33,7 +38,7 @@ pub async fn edit(site: Site, request: Request) -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "Sites/Settings",
-        props! { site, goals, funnels, segments, app_url, sends_email, my_address },
+        props! { site, goals, funnels, segments, links, app_url, sends_email, my_address },
     ))
 }
 

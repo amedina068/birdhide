@@ -3,6 +3,7 @@ import {
     Settings,
     WifiOff,
     ChartColumn,
+    Layers,
     LayoutGrid,
     MapPin,
     MonitorSmartphone,
@@ -59,7 +60,7 @@ function Dashboard({
     const site = { ...stored, revenue: has_revenue };
     setCurrency(site.currency);
     const [view, change] = useView(is_new ? 'today' : '28d');
-    const { current, tick, offline, refresh } = useLive(site.domain, has_data);
+    const { current, tick, offline, refresh } = useLive(site.base, has_data);
     const panel = { site, view, change, tick };
 
     // The first event ends the setup.
@@ -68,7 +69,10 @@ function Dashboard({
     }, [has_data, current]);
 
     return (
-        <AppLayout rail={<Rail domain={site.domain} sites={sites} hasData={has_data} />}>
+        <AppLayout
+            bare={site.base.startsWith('/share/')}
+            rail={<Rail domain={site.domain} sites={sites} hasData={has_data} />}
+        >
             <Head title={site.domain} />
             <div className="sticky-bar bg-background sticky top-0 z-20 -mx-4 mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                 <SiteMenu domain={site.domain} sites={sites} />
@@ -199,6 +203,11 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
                         Sites
                     </h2>
                     <ul className="grid grid-cols-1 gap-0.5">
+                        {sites.length > 1 && (
+                            <RailLink href="/all" current={domain === 'All sites'}>
+                                <Layers aria-hidden /> All sites
+                            </RailLink>
+                        )}
                         {sites.slice(0, 12).map((name) => (
                             <RailLink key={name} href={`/sites/${name}`} current={name === domain}>
                                 <Monogram name={name} className="size-5" />
@@ -216,20 +225,20 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
 }
 
 /** The current visitors, and a tick that loads the reports again each minute while the tab is visible. */
-function useLive(domain: string, hasData: boolean) {
+function useLive(base: string, hasData: boolean) {
     const [current, setCurrent] = useState<number | null>(null);
     const [offline, setOffline] = useState(false);
     const [tick, setTick] = useState(0);
 
     const load = useCallback(async () => {
         try {
-            const response = await fetch(`/sites/${domain}/current`, { headers: { Accept: 'application/json' } });
+            const response = await fetch(`${base}/current`, { headers: { Accept: 'application/json' } });
             setOffline(!response.ok);
             if (response.ok) setCurrent((await response.json()) as number);
         } catch {
             setOffline(true);
         }
-    }, [domain]);
+    }, [base]);
     const refresh = useCallback(() => {
         void load();
         setTick((value) => value + 1);

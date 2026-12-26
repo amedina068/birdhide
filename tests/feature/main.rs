@@ -11,6 +11,7 @@ mod revenue;
 mod rollup;
 mod search;
 mod setup;
+mod sharing;
 mod sites_api;
 mod sso;
 mod stats;

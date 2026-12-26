@@ -9,10 +9,14 @@ use crate::two_factor;
 /// The addresses that a person needs to add the second step.
 const SECOND_STEP: &[&str] = &["/account", "/account/two-factor", "/account/password", "/logout"];
 
+/// Each site can show the page of a shared link in a frame. The page is always the page of a guest.
+const SHARED: &str = "/share/";
+
 /// If the server requires the two-step login, a person without it can open only the account page.
 #[middleware]
 pub async fn second_step(request: Request, next: Next) -> laravel::Result<Response> {
     if !SECOND_STEP.contains(&request.path())
+        && !request.path().starts_with(SHARED)
         && let Some(user) = request.user::<User>().await?
         && two_factor::is_missing(&user).await?
     {
@@ -82,6 +86,11 @@ pub async fn json_errors(mut request: Request, next: Next) -> Response {
 /// The browser keeps no copy, because the Back button works also after a logout.
 #[middleware]
 pub async fn private_pages(request: Request, next: Next) -> Response {
+    let ancestors = if request.path().starts_with(SHARED) {
+        "*"
+    } else {
+        "'self'"
+    };
     let response = next
         .run(request)
         .await
@@ -90,13 +99,15 @@ pub async fn private_pages(request: Request, next: Next) -> Response {
         .with_header("permissions-policy", "camera=(), microphone=(), geolocation=()");
     if cfg!(debug_assertions) {
         // The development server of Vite uses another port and inline scripts.
-        return response;
+        return response.with_header("content-security-policy", format!("frame-ancestors {ancestors}"));
     }
 
     response.with_header(
         "content-security-policy",
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; \
-         base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+        format!(
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; \
+         base-uri 'self'; form-action 'self'; frame-ancestors {ancestors}"
+        ),
     )
 }
 

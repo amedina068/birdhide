@@ -45,7 +45,7 @@ export function Breakdown({
     const converts = hasGoal(view.filters);
     const metrics = fixed ?? ['visitors', second ?? (converts ? 'group_conversion_rate' : 'percentage')];
     const { data, error, loading, retry } = useReport(
-        `/sites/${site.domain}/${source}`,
+        `${site.base}/${source}`,
         {
             metrics: source === 'query' ? metrics : ['visitors'],
             period: dateRange(view),
@@ -186,7 +186,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                             {page ? <Path text={name} /> : name}
                                         </button>
                                         {/* An imported value such as `@other.example` makes a link to another host. */}
-                                        {page && value.startsWith('/') && (
+                                        {page && !site.all && value.startsWith('/') && (
                                             <a
                                                 href={`https://${site.domain}${value}`}
                                                 target="_blank"
@@ -259,7 +259,7 @@ function Details({ site, view, dimension, filters, fixed, onClose, onSelect }: D
         ...detailMetrics(dimension, hasGoal(view.filters), fixed),
         ...(site.revenue && !fixed && dimension !== 'page' ? ['revenue'] : []),
     ];
-    const { data, error, retry } = useReport(`/sites/${site.domain}/query`, {
+    const { data, error, retry } = useReport(`${site.base}/query`, {
         metrics,
         period: dateRange(view),
         by: [dimension],

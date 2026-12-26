@@ -134,25 +134,52 @@ pub async fn for_guest<T: Send + 'static>(
 
 /// The outer error is a fault of the server. The inner error is a fault in the query, for a `400` response.
 pub async fn run(site: &Site, body: Body) -> laravel::Result<Result<Report, String>> {
-    let mut query = match prepare(site, body).await? {
-        Ok(query) => query,
+    run_all(std::slice::from_ref(site), body).await
+}
+
+/// A site and its query. The queries of two sites are different only in the time zone of the period.
+type Part<'a> = (&'a Site, Query);
+
+/// One report with the sums of all the sites. A visitor ID is different on each site, so the sum of the visitors is
+/// exact. The days of each site use its own time zone.
+pub async fn run_all(sites: &[Site], body: Body) -> laravel::Result<Result<Report, String>> {
+    if sites.len() > 1 && body.wants_revenue() {
+        return Ok(Err(
+            "A report of more than one site has no revenue, because the sites can use other currencies.".to_owned(),
+        ));
+    }
+    let mut earliest = None;
+    if body.wants_all() {
+        for site in sites {
+            earliest = earliest.into_iter().chain(first_day(site).await?).min();
+        }
+    }
+    let now = laravel::now().timestamp();
+    let parts: Result<Vec<Part<'_>>, String> = sites
+        .iter()
+        .map(|site| Ok((site, body.clone().parse(&site.tz(), now, earliest)?)))
+        .collect();
+    let mut parts = match parts {
+        Ok(parts) => parts,
         Err(message) => return Ok(Err(message)),
     };
 
     let _turn = turn().await?;
-    let mut report = execute(site, &query).await?;
-    if let Some(mode) = query.include.comparison.take() {
-        let has_time = query
-            .dimensions
-            .iter()
-            .any(|dimension| matches!(dimension, Dimension::Time(_)));
-        query.range = match query.range.compared(&mode) {
-            // A chart shows the complete day before.
-            Ok(range) if has_time => range,
-            Ok(range) => range.until_same_time(&query.range, laravel::now().timestamp()),
-            Err(message) => return Ok(Err(message)),
-        };
-        report.comparison = Some(Box::new(execute(site, &query).await?));
+    let mut report = execute(&parts).await?;
+    if let Some(mode) = &body.comparison() {
+        for (_, query) in &mut parts {
+            let has_time = query
+                .dimensions
+                .iter()
+                .any(|dimension| matches!(dimension, Dimension::Time(_)));
+            query.range = match query.range.compared(mode) {
+                // A chart shows the complete day before.
+                Ok(range) if has_time => range,
+                Ok(range) => range.until_same_time(&query.range, now),
+                Err(message) => return Ok(Err(message)),
+            };
+        }
+        report.comparison = Some(Box::new(execute(&parts).await?));
     }
 
     Ok(Ok(report))
@@ -164,12 +191,13 @@ pub async fn prepare(site: &Site, body: Body) -> laravel::Result<Result<Query, S
     Ok(body.parse(&site.tz(), laravel::now().timestamp(), earliest))
 }
 
-async fn execute(site: &Site, query: &Query) -> laravel::Result<Report> {
-    let Collected { mut groups, total_rows } = collect(site, query).await?;
+async fn execute(parts: &[Part<'_>]) -> laravel::Result<Report> {
+    let query = &parts[0].1;
+    let Collected { mut groups, total_rows } = collect_all(parts).await?;
     if query.dimensions.is_empty() && groups.is_empty() {
         groups.insert(Vec::new(), Sums::default());
     }
-    let totals = Totals::load(site, query).await?;
+    let totals = Totals::load(parts).await?;
 
     let mut results: Vec<Entry> = groups
         .into_iter()
@@ -217,13 +245,22 @@ struct Totals {
 }
 
 impl Totals {
-    async fn load(site: &Site, query: &Query) -> laravel::Result<Self> {
+    async fn load(parts: &[Part<'_>]) -> laravel::Result<Self> {
         let mut totals = Self::default();
-        let base = |dimensions: Vec<Dimension>, filters: Vec<Filter>| Query {
-            metrics: vec![Metric::Visitors],
-            dimensions,
-            filters,
-            ..query.clone()
+        let query = &parts[0].1;
+        let base = |dimensions: Vec<Dimension>, filters: Vec<Filter>| -> Vec<Part<'_>> {
+            parts
+                .iter()
+                .map(|(site, query)| {
+                    let query = Query {
+                        metrics: vec![Metric::Visitors],
+                        dimensions: dimensions.clone(),
+                        filters: filters.clone(),
+                        ..query.clone()
+                    };
+                    (*site, query)
+                })
+                .collect()
         };
         let without_goals = || -> Vec<Filter> {
             let of_goal = |dimension: &Dimension| matches!(dimension, Dimension::Goal | Dimension::Prop(_));
@@ -238,16 +275,14 @@ impl Totals {
             |keep: fn(&Dimension) -> bool| query.dimensions.iter().filter(|item| keep(item)).cloned().collect();
 
         if query.metrics.contains(&Metric::Percentage) {
-            let sums = collect(site, &base(Vec::new(), query.filters.clone())).await?.groups;
+            let sums = collect_all(&base(Vec::new(), query.filters.clone())).await?.groups;
             totals.percentage = sums.values().map(|sums| sums.visitors).sum();
         }
         if query.metrics.contains(&Metric::ConversionRate) {
-            totals.conversion = collect(site, &base(dimensions(is_time), without_goals())).await?.groups;
+            totals.conversion = collect_all(&base(dimensions(is_time), without_goals())).await?.groups;
         }
         if query.metrics.contains(&Metric::GroupConversionRate) {
-            totals.group = collect(site, &base(dimensions(is_group), without_goals()))
-                .await?
-                .groups;
+            totals.group = collect_all(&base(dimensions(is_group), without_goals())).await?.groups;
         }
 
         Ok(totals)
@@ -323,6 +358,26 @@ fn compare(left: &Entry, right: &Entry, order_by: &[(Column, bool)]) -> Ordering
     }
 
     left.dimensions.cmp(&right.dimensions)
+}
+
+async fn collect_all(parts: &[Part<'_>]) -> laravel::Result<Collected> {
+    if let [(site, query)] = parts {
+        return collect(site, query).await;
+    }
+    let mut collected = Collected::default();
+    for (site, query) in parts {
+        // The first ten sources of one site are not the first ten of all the sites.
+        let query = Query {
+            limit: usize::MAX,
+            offset: 0,
+            ..query.clone()
+        };
+        for (key, sums) in collect(site, &query).await?.groups {
+            add(collected.groups.entry(key).or_default(), &sums);
+        }
+    }
+
+    Ok(collected)
 }
 
 async fn collect(site: &Site, query: &Query) -> laravel::Result<Collected> {

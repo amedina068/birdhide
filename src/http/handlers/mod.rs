@@ -1,3 +1,4 @@
+pub mod all_sites;
 pub mod api_keys;
 pub mod events;
 pub mod funnels;
@@ -12,6 +13,7 @@ pub mod search_console;
 pub mod segments;
 pub mod sessions;
 pub mod setup;
+pub mod share_links;
 pub mod site_settings;
 pub mod sites;
 pub mod sites_api;

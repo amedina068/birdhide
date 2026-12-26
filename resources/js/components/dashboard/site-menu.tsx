@@ -21,6 +21,9 @@ export function SiteMenu({ domain, sites }: { domain: string; sites: string[] })
                     <span className="sr-only">Change the site</span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="max-h-96 max-w-[calc(100vw-2rem)] min-w-56">
+                    <DropdownMenuItem asChild>
+                        <Link href="/all">All sites {domain === 'All sites' && <Check className="ml-auto" />}</Link>
+                    </DropdownMenuItem>
                     {sites.map((name) => (
                         <DropdownMenuItem key={name} asChild>
                             <Link href={`/sites/${name}`}>

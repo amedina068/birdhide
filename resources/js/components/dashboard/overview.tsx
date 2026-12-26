@@ -54,9 +54,9 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
     const comparison = view.comparison === 'none' || view.period === 'all' ? undefined : view.comparison;
 
     const base = { period: dateRange(view), filters: view.filters };
-    const totals = useReport(`/sites/${site.domain}/query`, { ...base, metrics, compare: comparison }, tick);
+    const totals = useReport(`${site.base}/query`, { ...base, metrics, compare: comparison }, tick);
     const chart = useReport(
-        `/sites/${site.domain}/query`,
+        `${site.base}/query`,
         { ...base, metrics: [metric], by: [`${unit}`], compare: comparison, labels: true },
         tick,
     );
@@ -95,7 +95,14 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
                 </div>
                 <p className="text-muted-foreground order-last w-full text-sm">{MEANINGS[metric]}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
-                    <Legend report={chart.data} timezone={site.timezone} />
+                    <Legend
+                        report={chart.data}
+                        timezone={
+                            site.all
+                                ? 'Each site uses its own time zone'
+                                : `Time zone: ${site.timezone.replaceAll('_', ' ')}`
+                        }
+                    />
                     <Notes site={site} notes={notes} canEdit={canEdit} />
                     {units.length > 1 && (
                         <Select value={unit} onValueChange={(interval) => change({ interval })}>
@@ -238,7 +245,7 @@ function Legend({ report, timezone }: { report: Report | null; timezone: string 
                     <i className="bg-before border-input border size-2.5 rounded-[2px]" aria-hidden /> {before}
                 </li>
             )}
-            {now && <li>Time zone: {timezone.replaceAll('_', ' ')}</li>}
+            {now && <li>{timezone}</li>}
         </ul>
     );
 }

@@ -119,6 +119,12 @@ pub async fn show(Params(domain): Params<String>, auth: Auth<User>) -> laravel::
     }
     let site = site.or_abort(404)?;
     auth.authorize(SitePolicy::view, &site).await?;
+
+    dashboard(&site, user, &format!("/sites/{}", site.domain)).await
+}
+
+/// The page of a site. `base` is the address of its reports.
+pub async fn dashboard(site: &Site, user: Option<User>, base: &str) -> laravel::Result<Response> {
     let sites = match &user {
         Some(user) => domains(user).await?,
         None => Vec::new(),
@@ -130,7 +136,7 @@ pub async fn show(Params(domain): Params<String>, auth: Auth<User>) -> laravel::
     };
     let (can_edit, has_searches) = match user {
         Some(user) => (
-            user.can(SitePolicy::update, &site).await?,
+            user.can(SitePolicy::update, site).await?,
             is_member && search::is_connected().await?,
         ),
         None => (false, false),
@@ -153,17 +159,17 @@ pub async fn show(Params(domain): Params<String>, auth: Auth<User>) -> laravel::
         .filter(|_| is_member)
         .map(|segment| serde_json::json!({ "id": segment.id, "name": segment.name, "filters": segment.filters }))
         .collect();
-    let notes = if is_member { Note::of(&site).await? } else { Vec::new() };
-    let first_day = stats::first_day(&site).await?;
+    let notes = if is_member { Note::of(site).await? } else { Vec::new() };
+    let first_day = stats::first_day(site).await?;
     let has_data = first_day.is_some();
-    let has_revenue = is_member && stats::has_revenue(&site).await?;
+    let has_revenue = is_member && stats::has_revenue(site).await?;
     let today = laravel::now().timestamp().to_zoned_datetime(site.tz()).date();
     let is_new = first_day.is_some_and(|day| day >= today);
 
     Ok(inertia::render(
         "Sites/Show",
         props! {
-            site => serde_json::json!({ "domain": site.domain, "timezone": site.timezone, "public": site.public, "currency": site.currency }),
+            site => serde_json::json!({ "domain": site.domain, "base": base, "timezone": site.timezone, "public": site.public, "currency": site.currency }),
             has_revenue,
             funnels,
             segments,
