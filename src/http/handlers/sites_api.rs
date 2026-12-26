@@ -49,7 +49,7 @@ async fn describe(site: &Site) -> laravel::Result<Value> {
     let funnels = Funnel::query().filter(Funnel::site_id.eq(site.id)).get().await?;
     let funnels: Vec<Value> = funnels
         .iter()
-        .map(|funnel| json!({ "id": funnel.id, "name": funnel.name, "steps": funnel.steps.0 }))
+        .map(|funnel| json!({ "id": funnel.id, "name": funnel.name, "steps": funnel.steps.0, "kind": funnel.kind }))
         .collect();
 
     Ok(json!({

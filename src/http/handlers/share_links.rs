@@ -76,3 +76,7 @@ pub async fn funnel(Params((token, id)): Params<(String, i64)>, request: Request
 
     reports::funnel_steps(site, funnel, &request, reports::Reader::Guest).await
 }
+
+pub async fn journey(Params(token): Params<String>, request: Request) -> laravel::Result<Response> {
+    reports::next_actions(site(&token).await?, &request, reports::Reader::Guest).await
+}

@@ -10,6 +10,7 @@ import { type Filter, useReport } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 import { Breakdown, type PanelProps } from './breakdown';
 import { Failure } from './failure';
+import { Journeys } from './journeys';
 
 const UTM = ['utm_campaign', 'utm_source', 'utm_medium', 'utm_content', 'utm_term'];
 
@@ -197,10 +198,16 @@ function Choice({
     );
 }
 
+export interface FunnelName {
+    id: number;
+    name: string;
+    kind: 'ordered' | 'strict' | 'flexible';
+}
+
 interface GoalsPanelProps extends PanelProps {
     canEdit: boolean;
     className?: string;
-    funnels: { id: number; name: string }[];
+    funnels: FunnelName[];
 }
 
 export function GoalsPanel({ funnels, className, ...props }: GoalsPanelProps) {
@@ -208,8 +215,13 @@ export function GoalsPanel({ funnels, className, ...props }: GoalsPanelProps) {
     const tabs: [string, string][] = [
         ['goals', 'Goals'],
         ['properties', 'Properties'],
-        // A funnel belongs to one site.
-        ...(props.site.all ? [] : [['funnels', 'Funnels'] as [string, string]]),
+        // A funnel and a journey belong to one site.
+        ...(props.site.all
+            ? []
+            : ([
+                  ['funnels', 'Funnels'],
+                  ['journeys', 'Journeys'],
+              ] as [string, string][])),
     ];
 
     return (
@@ -222,6 +234,7 @@ export function GoalsPanel({ funnels, className, ...props }: GoalsPanelProps) {
                 />
             )}
             {active === 'properties' && <Properties {...props} />}
+            {active === 'journeys' && <Journeys {...props} />}
             {active === 'funnels' && <Funnels funnels={funnels} {...props} />}
         </PanelFrame>
     );
@@ -284,7 +297,9 @@ function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
         );
     }
     if (error) return <Failure error={error} retry={retry} />;
-    const first = data?.[0]?.visitors ?? 0;
+    const flexible = funnels.find((funnel) => String(funnel.id) === selected)?.kind === 'flexible';
+    // A visitor can start a flexible funnel at any step, so the largest step is 100%.
+    const first = flexible ? Math.max(0, ...(data ?? []).map((step) => step.visitors)) : (data?.[0]?.visitors ?? 0);
 
     return (
         <>
@@ -296,7 +311,7 @@ function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
                     onChange={setSelected}
                     names={(id) => funnels.find((funnel) => String(funnel.id) === id)?.name ?? id}
                 />
-                {data && first > 0 && (
+                {data && first > 0 && !flexible && (
                     <p className="text-muted-foreground text-sm">
                         <strong className="text-foreground">
                             {formatMetric('percentage', ((data.at(-1)?.visitors ?? 0) / first) * 100)}
@@ -331,7 +346,7 @@ function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
                                 <div className="bg-muted h-3 rounded-sm">
                                     <div className="bg-bar h-full rounded-sm" style={{ width: `${share}%` }} />
                                 </div>
-                                {index > 0 && before > step.visitors && (
+                                {!flexible && index > 0 && before > step.visitors && (
                                     <p className="text-muted-foreground mt-1 text-xs">
                                         {formatMetric('visitors', before - step.visitors)} left before this step (
                                         {formatMetric('percentage', (1 - step.visitors / before) * 100)})

@@ -43,6 +43,8 @@ pub fn routes(route: &mut Router) {
             route.post("/sites/{site}/query", reports::show);
             route.post("/sites/{site}/properties", reports::properties);
             route.post("/sites/{site}/funnels/{id}", reports::funnel);
+            route.post("/sites/{site}/journeys", reports::journey);
+            route.post("/share/{token}/journeys", share_links::journey);
             route.post("/share/{token}/query", share_links::query);
             route.post("/share/{token}/properties", share_links::properties);
             route.post("/share/{token}/funnels/{id}", share_links::funnel);

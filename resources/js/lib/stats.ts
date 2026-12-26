@@ -14,6 +14,13 @@ export interface Query {
     compare?: string;
 }
 
+/** The actions that come after the steps, or before them. */
+export interface JourneyQuery {
+    query: Query;
+    steps: string[];
+    back: boolean;
+}
+
 export interface Row {
     dimensions: string[];
     metrics: (number | null)[];
@@ -73,7 +80,7 @@ export interface Result<T> {
  * Load a report again when the query changes, or when `tick` changes. The old data stays visible until then, unless
  * the new query has other columns. Old values under new column names are wrong.
  */
-export function useReport<T = Report>(url: string, query: Query | null, tick = 0): Result<T> {
+export function useReport<T = Report>(url: string, query: Query | JourneyQuery | null, tick = 0): Result<T> {
     const [result, setResult] = useState<Omit<Result<T>, 'retry'> & { shape: string; key: string }>({
         data: null,
         error: null,
@@ -84,7 +91,7 @@ export function useReport<T = Report>(url: string, query: Query | null, tick = 0
     const [tries, setTries] = useState(0);
     const retry = () => setTries((count) => count + 1);
     const key = query && JSON.stringify(query);
-    const shape = `${url} ${JSON.stringify([query?.metrics, query?.by])}`;
+    const shape = `${url} ${JSON.stringify(query && ('steps' in query ? [query.steps, query.back] : [query.metrics, query.by]))}`;
 
     useEffect(() => {
         if (!key) return;

@@ -4,6 +4,7 @@
 //! group. This module adds the sums, and then it calculates the metrics from them.
 
 pub mod funnel;
+pub mod journey;
 pub mod query;
 pub mod range;
 pub mod rollup;

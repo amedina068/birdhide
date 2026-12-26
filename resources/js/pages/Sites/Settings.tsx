@@ -38,7 +38,7 @@ interface Props {
         currency: string;
     };
     goals: { id: number; path: string }[];
-    funnels: { id: number; name: string; steps: string[] }[];
+    funnels: { id: number; name: string; steps: string[]; kind: FunnelKind }[];
     segments: { id: number; name: string }[];
     links: { id: number; name: string; token: string }[];
     app_url: string;
@@ -182,17 +182,14 @@ export default function Settings({ site, goals, funnels, segments, links, app_ur
                         </Section>
                     </Pane>
                     <Pane id="funnels" active={active}>
-                        <Section
-                            title="Funnels"
-                            description="A funnel shows how many visitors reach each step, in order."
-                        >
+                        <Section title="Funnels" description="A funnel shows how many visitors reach each step.">
                             {funnels.length > 0 && (
                                 <Items>
                                     {funnels.map((funnel) => (
                                         <Item
                                             key={funnel.id}
                                             name={funnel.name}
-                                            detail={funnel.steps.join(' › ')}
+                                            detail={`${FUNNEL_KINDS[funnel.kind][0]}: ${funnel.steps.join(' › ')}`}
                                             action={
                                                 <ConfirmButton
                                                     name={`the funnel ${funnel.name}`}
@@ -606,8 +603,20 @@ function SharedLink({ name, address, url }: { name: string; address: string; url
     );
 }
 
+type FunnelKind = 'ordered' | 'strict' | 'flexible';
+
+const FUNNEL_KINDS: Record<FunnelKind, [name: string, text: string]> = {
+    ordered: ['In order', 'Other actions can come between two steps.'],
+    strict: ['Strict', 'The next action of the visitor must be the next step.'],
+    flexible: ['Flexible', 'A visitor can start at any step and miss steps.'],
+};
+
 function FunnelForm({ url }: { url: string }) {
-    const { data, setData, post, processing, errors, reset } = useForm({ name: '', steps: ['', ''] });
+    const { data, setData, post, processing, errors, reset } = useForm({
+        name: '',
+        steps: ['', ''],
+        kind: 'ordered' as FunnelKind,
+    });
     const messages = errors as Record<string, string | undefined>;
     const steps = useRef<HTMLFieldSetElement>(null);
 
@@ -670,6 +679,24 @@ function FunnelForm({ url }: { url: string }) {
                     </div>
                 ))}
                 {messages.steps && <p className="text-destructive text-sm">{messages.steps}</p>}
+            </fieldset>
+            <fieldset className="grid gap-2">
+                <legend className="mb-1.5 text-sm font-medium">Order of the steps</legend>
+                {Object.entries(FUNNEL_KINDS).map(([kind, [name, text]]) => (
+                    <label key={kind} className="flex min-h-6 items-start gap-2 text-sm">
+                        <input
+                            type="radio"
+                            name="kind"
+                            className="accent-primary mt-0.5 size-4 shrink-0"
+                            checked={data.kind === kind}
+                            onChange={() => setData('kind', kind as FunnelKind)}
+                        />
+                        <span>
+                            <strong className="font-medium">{name}.</strong>{' '}
+                            <span className="text-muted-foreground">{text}</span>
+                        </span>
+                    </label>
+                ))}
             </fieldset>
             <div className="flex gap-2">
                 <Button type="submit" pending={processing}>

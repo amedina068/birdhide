@@ -114,6 +114,78 @@ async fn a_funnel_counts_the_steps_in_order(app: Application) -> laravel::Result
         ])
     );
 
+    // Ben starts at the cart. Only the flexible rule counts this cart and this purchase.
+    ben.event("Purchase", "/cart", json!({})).await;
+    for (kind, visitors) in [("strict", [2, 1, 1]), ("flexible", [1, 2, 2])] {
+        let steps = json!({ "name": kind, "steps": ["Visit /shop/*", "Visit /cart", "Purchase"], "kind": kind });
+        app.post(&url).acting_as(&user).json(&steps).await.assert_redirect();
+        let funnel = Funnel::query()
+            .filter(Funnel::name.eq(kind))
+            .first()
+            .await?
+            .expect("the funnel exists");
+        let response = app
+            .post(format!("{url}/{}", funnel.id))
+            .acting_as(&user)
+            .json(&body)
+            .await
+            .json();
+        let counts: Vec<_> = (0..3).map(|step| response[step]["visitors"].clone()).collect();
+        assert_eq!(json!(counts), json!(visitors), "{kind}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_journey_shows_the_next_action_of_each_visit(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let site = Site::factory().create().await?;
+    let ana = Visitor::new(&app, &site, 1);
+    for path in ["/", "/pricing", "/pricing"] {
+        ana.view(path).await;
+    }
+    ana.event("Signup", "/pricing", json!({})).await;
+    let ben = Visitor::new(&app, &site, 2);
+    ben.view("/").await;
+    ben.view("/pricing").await;
+    Visitor::new(&app, &site, 3).view("/").await;
+    Visitor::new(&app, &site, 4).view("/about").await;
+    let url = format!("/sites/{}/journeys", site.domain);
+    let ask = async |steps: serde_json::Value, back: bool| {
+        let query = json!({ "metrics": ["visits"], "period": "today" });
+        app.post(&url)
+            .acting_as(&user)
+            .json(json!({ "query": query, "steps": steps, "back": back }))
+            .await
+    };
+
+    let answers = [
+        (
+            json!(["Visit /"]),
+            false,
+            json!({ "visits": 3, "ends": 1, "next": [{ "step": "Visit /pricing", "visits": 2 }] }),
+        ),
+        // The second load of the same page is not an action.
+        (
+            json!(["Visit /", "Visit /pricing"]),
+            false,
+            json!({ "visits": 2, "ends": 1, "next": [{ "step": "Signup", "visits": 1 }] }),
+        ),
+        (
+            json!(["Signup"]),
+            true,
+            json!({ "visits": 1, "ends": 0, "next": [{ "step": "Visit /pricing", "visits": 1 }] }),
+        ),
+    ];
+    for (steps, back, answer) in answers {
+        let response = ask(steps, back).await;
+        response.assert_ok();
+        assert_eq!(response.json(), answer);
+    }
+    ask(json!([]), false).await.assert_bad_request();
+    app.post(&url).json(json!({})).await.assert_not_found();
+
     Ok(())
 }
 

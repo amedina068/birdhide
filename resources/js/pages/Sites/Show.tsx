@@ -14,7 +14,7 @@ import {
 import { Monogram } from '@/components/dashboard/mark';
 import { useCallback, useEffect, useState } from 'react';
 import { Overview } from '@/components/dashboard/overview';
-import { DevicesPanel, DimensionPanel, GoalsPanel, SourcesPanel } from '@/components/dashboard/panels';
+import { DevicesPanel, DimensionPanel, type FunnelName, GoalsPanel, SourcesPanel } from '@/components/dashboard/panels';
 import { SiteMenu } from '@/components/dashboard/site-menu';
 import { FilterList, FilterMenu, PeriodMenu, SaveSegment, SegmentMenu } from '@/components/dashboard/toolbar';
 import { Welcome } from '@/components/dashboard/welcome';
@@ -26,7 +26,7 @@ import { setCurrency } from '@/lib/format';
 interface Props {
     site: Omit<Site, 'revenue'>;
     has_revenue: boolean;
-    funnels: { id: number; name: string }[];
+    funnels: FunnelName[];
     segments: Segment[];
     notes: Note[];
     has_data: boolean;

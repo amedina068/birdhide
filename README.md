@@ -325,7 +325,8 @@ This section describes the software. It is not legal advice.
 - Visitors, visits, page views, bounce rate, visit duration, time on page and scroll depth
 - Current visitors, and a comparison with an earlier period
 - Sources, channels, campaigns, pages, locations, devices, browsers and operating systems
-- Goals, custom properties, funnels, filters and saved segments
+- Goals, custom properties, funnels, journeys, filters and saved segments
+- One dashboard for all sites, notes on the chart, and shared links that you can embed
 - Weekly and monthly reports by email, and alerts for a traffic spike or a traffic drop
 - Search terms from Google Search Console
 - People with roles, and access to selected sites

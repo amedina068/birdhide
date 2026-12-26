@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An administrator can require the two-step login.
 - One dashboard for all sites, with the sum of the sites that you can open.
 - Shared links: a person with the link reads the reports of one site with no account. You can embed the dashboard in another page.
+- Journeys: see what the visitors do after a page or an event, or before it.
+- Two more rules for a funnel: strict, and flexible.
 - Notes on the chart, for example for the launch of a product. The API can add a note after each deployment.
 - Revenue goals: an event can have an amount and a currency. The dashboard and the API show the total and the average revenue. The guests of a public dashboard do not see them.
 - The API can add, change and delete sites and goals, and invite people. It needs an API key that can change the sites. The keys from before only read.

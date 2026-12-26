@@ -2,11 +2,12 @@
 
 use laravel::auth::{Auth, Authenticated};
 use laravel::prelude::*;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::models::{Funnel, Site, SitePolicy, User};
 use crate::search;
-use crate::stats::{self, funnel, query::Body};
+use crate::stats::{self, funnel, journey, query::Body};
 
 /// Who reads a report. A guest gets fewer turns on the database, and only a member sees the revenue.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -49,7 +50,7 @@ pub async fn show(site: Site, auth: Auth<User>, request: Request) -> laravel::Re
 
 /// The sum of the sites, as JSON.
 pub async fn report(sites: Vec<Site>, request: &Request, reader: Reader) -> laravel::Result<Response> {
-    let body = match body(request) {
+    let body: Body = match body(request) {
         Ok(body) => body,
         Err(response) => return Ok(response),
     };
@@ -90,7 +91,7 @@ pub async fn properties(site: Site, auth: Auth<User>, request: Request) -> larav
 
 /// The names of the custom properties that the events of a query have.
 pub async fn property_names(sites: Vec<Site>, request: &Request, reader: Reader) -> laravel::Result<Response> {
-    let body = match body(request) {
+    let body: Body = match body(request) {
         Ok(body) => body,
         Err(response) => return Ok(response),
     };
@@ -134,7 +135,7 @@ pub async fn funnel(
 }
 
 pub async fn funnel_steps(site: Site, funnel: Funnel, request: &Request, reader: Reader) -> laravel::Result<Response> {
-    let body = match body(request) {
+    let body: Body = match body(request) {
         Ok(body) => body,
         Err(response) => return Ok(response),
     };
@@ -147,6 +148,34 @@ pub async fn funnel_steps(site: Site, funnel: Funnel, request: &Request, reader:
 
     Ok(match reader.run(run).await? {
         Ok(steps) => Json(steps).into_response(),
+        Err(message) => invalid(&message),
+    })
+}
+
+pub async fn journey(site: Site, auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    let reader = Reader::of(&auth, &site).await?;
+
+    next_actions(site, &request, reader).await
+}
+
+/// The actions that come after the steps of the request, or before them.
+pub async fn next_actions(site: Site, request: &Request, reader: Reader) -> laravel::Result<Response> {
+    let path: journey::Path = match body(request) {
+        Ok(path) => path,
+        Err(response) => return Ok(response),
+    };
+    if let Err(message) = path.check() {
+        return Ok(invalid(&message));
+    }
+    let run = async move {
+        Ok(match stats::prepare(&site, path.query).await? {
+            Ok(query) => Ok(journey::run(&site, &query, &path.steps, path.back).await?),
+            Err(message) => Err(message),
+        })
+    };
+
+    Ok(match reader.run(run).await? {
+        Ok(journey) => Json(journey).into_response(),
         Err(message) => invalid(&message),
     })
 }
@@ -186,7 +215,7 @@ pub async fn searches(
     })
 }
 
-fn body(request: &Request) -> Result<Body, Response> {
+fn body<T: DeserializeOwned>(request: &Request) -> Result<T, Response> {
     serde_json::from_slice(request.content().map_or(&[][..], |body| body))
         .map_err(|error| invalid(&format!("The query is not valid: {error}.")))
 }

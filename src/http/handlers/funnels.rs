@@ -3,7 +3,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use crate::models::funnel::Steps;
+use crate::models::funnel::{Kind, Steps};
 use crate::models::{Funnel, Site};
 
 #[laravel::input]
@@ -13,6 +13,7 @@ pub struct NewFunnel {
     name: String,
     #[validate(bail, min_items(2), max_items(8), each(required, max_length(500)))]
     steps: Vec<String>,
+    kind: Option<Kind>,
 }
 
 pub async fn store(site: Site, Valid(input): Valid<NewFunnel>) -> laravel::Result<Redirect> {
@@ -25,7 +26,8 @@ pub async fn store(site: Site, Valid(input): Valid<NewFunnel>) -> laravel::Resul
     create!(Funnel {
         site_id: site.id,
         name: input.name,
-        steps: Steps(input.steps)
+        steps: Steps(input.steps),
+        kind: input.kind.unwrap_or(Kind::Ordered)
     })
     .await?;
 
