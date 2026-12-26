@@ -134,7 +134,12 @@ export function SourcesPanel({
                     metrics={['clicks', 'impressions', 'position']}
                 />
             ) : (
-                <Breakdown key={dimension} {...props} dimension={dimension} />
+                <Breakdown
+                    key={dimension}
+                    {...props}
+                    dimension={dimension}
+                    second={props.site.revenue ? 'revenue' : undefined}
+                />
             )}
         </PanelFrame>
     );
@@ -209,7 +214,11 @@ export function GoalsPanel({ funnels, className, ...props }: GoalsPanelProps) {
     return (
         <PanelFrame className={className} title="Goals" tabs={tabs} active={active} onChange={setActive}>
             {active === 'goals' && (
-                <Breakdown {...props} dimension="goal" metrics={['visitors', 'conversion_rate', 'events']} />
+                <Breakdown
+                    {...props}
+                    dimension="goal"
+                    metrics={['visitors', 'conversion_rate', 'events', ...(props.site.revenue ? ['revenue'] : [])]}
+                />
             )}
             {active === 'properties' && <Properties {...props} />}
             {active === 'funnels' && <Funnels funnels={funnels} {...props} />}

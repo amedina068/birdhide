@@ -61,6 +61,18 @@ If your code can send an event before the script loads, put this line before the
 <script>window.plume = window.plume || function () { (plume.q = plume.q || []).push(arguments) }</script>
 ```
 
+### Revenue
+
+To measure sales, add the amount and the currency to an event:
+
+```js
+plume('Purchase', { revenue: { amount: 19.9, currency: 'USD' } });
+```
+
+The dashboard then shows the total and the average revenue, also for each source and each goal. For a refund, send an amount less than zero.
+
+The settings of the site have one currency. Plume does not convert money. Thus, the reports add only the amounts in this currency. If you change the currency, the reports show the amounts in the new one. The guests of a public dashboard cannot see the revenue. The CSV export does not have it.
+
 ### Options of the script
 
 Add these attributes to the script tag:
@@ -328,7 +340,6 @@ If the server is behind Cloudflare, Plume reads the country from the `CF-IPCount
 
 Plume does not have these functions:
 
-- Revenue goals
 - SMTP. The emails need Amazon SES or Resend.
 
 SQLite is a good fit for small and medium sites. For 80,000 events in one month, 1 CPU and 512 MB of memory are sufficient. For 1,000,000 events, use 2 CPUs and 2 GB. A report that needs more than 120 seconds stops with an error. See [the server size](docs/benchmarks.md).

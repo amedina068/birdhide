@@ -12,7 +12,7 @@ use tokio::sync::oneshot;
 
 use super::{sessions, site_settings};
 use crate::models::site::{is_domain, normalize_domain};
-use crate::models::{Funnel, Segment, Site, SitePolicy, User};
+use crate::models::{Funnel, Note, Segment, Site, SitePolicy, User};
 use crate::{search, stats};
 
 #[derive(Serialize)]
@@ -153,17 +153,21 @@ pub async fn show(Params(domain): Params<String>, auth: Auth<User>) -> laravel::
         .filter(|_| is_member)
         .map(|segment| serde_json::json!({ "id": segment.id, "name": segment.name, "filters": segment.filters }))
         .collect();
+    let notes = if is_member { Note::of(&site).await? } else { Vec::new() };
     let first_day = stats::first_day(&site).await?;
     let has_data = first_day.is_some();
+    let has_revenue = is_member && stats::has_revenue(&site).await?;
     let today = laravel::now().timestamp().to_zoned_datetime(site.tz()).date();
     let is_new = first_day.is_some_and(|day| day >= today);
 
     Ok(inertia::render(
         "Sites/Show",
         props! {
-            site => serde_json::json!({ "domain": site.domain, "timezone": site.timezone, "public": site.public }),
+            site => serde_json::json!({ "domain": site.domain, "timezone": site.timezone, "public": site.public, "currency": site.currency }),
+            has_revenue,
             funnels,
             segments,
+            notes,
             has_data,
             is_new,
             can_edit,

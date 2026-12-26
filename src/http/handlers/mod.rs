@@ -4,6 +4,7 @@ pub mod funnels;
 pub mod goals;
 pub mod invitations;
 pub mod mcp;
+pub mod notes;
 pub mod passwords;
 pub mod people;
 pub mod reports;

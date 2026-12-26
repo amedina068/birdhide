@@ -25,6 +25,8 @@ interface Props extends PanelProps {
     /** Filters that only this list uses. */
     filters?: Filter[];
     metrics?: string[];
+    /** The second column. The default is the share, or the conversion rate of a goal. */
+    second?: string;
 }
 
 /** The ten largest values of one dimension. A click on a value filters the dashboard. */
@@ -37,10 +39,11 @@ export function Breakdown({
     source = 'query',
     filters = [],
     metrics: fixed,
+    second,
 }: Props) {
     const [open, setOpen] = useState(false);
     const converts = hasGoal(view.filters);
-    const metrics = fixed ?? (converts ? ['visitors', 'group_conversion_rate'] : ['visitors', 'percentage']);
+    const metrics = fixed ?? ['visitors', second ?? (converts ? 'group_conversion_rate' : 'percentage')];
     const { data, error, loading, retry } = useReport(
         `/sites/${site.domain}/${source}`,
         {
@@ -135,6 +138,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                 'w-16 pb-2 text-right align-bottom font-medium',
                                 metric.endsWith('conversion_rate') && 'w-20',
                                 metric === 'events' && 'w-24',
+                                metric === 'revenue' && 'w-20',
                                 index > 1 && 'w-28 max-sm:hidden',
                             )}
                         >
@@ -251,7 +255,10 @@ function detailMetrics(dimension: string, converts: boolean, fixed?: string[]) {
 
 function Details({ site, view, dimension, filters, fixed, onClose, onSelect }: DetailsProps) {
     const [search, setSearch] = useState('');
-    const metrics = detailMetrics(dimension, hasGoal(view.filters), fixed);
+    const metrics = [
+        ...detailMetrics(dimension, hasGoal(view.filters), fixed),
+        ...(site.revenue && !fixed && dimension !== 'page' ? ['revenue'] : []),
+    ];
     const { data, error, retry } = useReport(`/sites/${site.domain}/query`, {
         metrics,
         period: dateRange(view),

@@ -30,6 +30,8 @@ pub struct Site {
     pub exclude_pages: String,
     /// The server deletes the data before this number of complete months. Zero means no limit.
     pub keep_months: i64,
+    /// The reports add only the amounts in this currency. Plume does not convert money.
+    pub currency: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -57,7 +59,8 @@ impl Site {
             alert_below: 0,
             exclude_addresses: "",
             exclude_pages: "",
-            keep_months: 0
+            keep_months: 0,
+            currency: "USD"
         })
         .await
     }
@@ -137,6 +140,11 @@ pub fn is_domain(domain: &str) -> bool {
         })
 }
 
+/// Three capital letters, as in ISO 4217.
+pub fn is_currency(code: &str) -> bool {
+    code.len() == 3 && code.bytes().all(|byte| byte.is_ascii_uppercase())
+}
+
 pub fn new_script_id() -> String {
     laravel::str::random(21)
 }
@@ -159,6 +167,7 @@ impl SiteFactory {
             exclude_addresses: "",
             exclude_pages: "",
             keep_months: 0,
+            currency: "USD",
         })
     }
 

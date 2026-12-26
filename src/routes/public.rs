@@ -22,6 +22,7 @@ pub fn routes(route: &mut Router) {
             route.delete("/api/v1/sites/{domain}", sites_api::destroy);
             route.post("/api/v1/sites/{domain}/goals", sites_api::store_goal);
             route.delete("/api/v1/sites/{domain}/goals/{id}", sites_api::destroy_goal);
+            route.post("/api/v1/sites/{domain}/notes", sites_api::store_note);
             route.post("/api/v1/sites/{domain}/invitations", sites_api::invite);
         });
         route.get("/api/v1/sites/{domain}/current", stats_api::current_visitors);

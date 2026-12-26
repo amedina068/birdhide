@@ -225,10 +225,11 @@ async fn save(
 
     let name = &payload.name;
     let props = (!payload.props.is_empty()).then(|| Value::Object(payload.props.clone()).to_string());
+    let (revenue, currency) = payload.revenue.clone().unzip();
     db::query!(
         tx,
-        "INSERT INTO events (site_id, visit_id, visitor, at, name, hostname, path, props)
-         VALUES ({site_id}, {visit_id}, {visitor}, {now}, {name}, {hostname}, {path}, {props})"
+        "INSERT INTO events (site_id, visit_id, visitor, at, name, hostname, path, props, revenue, currency)
+         VALUES ({site_id}, {visit_id}, {visitor}, {now}, {name}, {hostname}, {path}, {props}, {revenue}, {currency})"
     )
     .insert()
     .await?;

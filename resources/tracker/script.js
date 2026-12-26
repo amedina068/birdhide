@@ -107,6 +107,7 @@
         var payload = { name: name, url: options.url || loc.href, site: site, referrer: doc.referrer || undefined };
         var props = Object.assign(properties(script, 'data-prop-'), options.props);
         if (Object.keys(props).length) payload.props = props;
+        if (options.revenue) payload.revenue = options.revenue;
         if (options.interactive === false) payload.interactive = false;
         if (hash) payload.hash = true;
         if (isPageview) startPage(payload);

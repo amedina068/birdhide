@@ -35,6 +35,7 @@ interface Props {
         exclude_addresses: string;
         exclude_pages: string;
         keep_months: number;
+        currency: string;
     };
     goals: { id: number; path: string }[];
     funnels: { id: number; name: string; steps: string[] }[];
@@ -294,6 +295,7 @@ function SiteForm({ site, link, active, open, sendsEmail, myAddress }: SiteFormP
         exclude_addresses: site.exclude_addresses,
         exclude_pages: site.exclude_pages,
         keep_months: site.keep_months,
+        currency: site.currency,
     });
     // Zero months means no limit.
     const deletes = data.keep_months > 0 && (site.keep_months === 0 || data.keep_months < site.keep_months);
@@ -328,7 +330,7 @@ function SiteForm({ site, link, active, open, sendsEmail, myAddress }: SiteFormP
                 open(active);
             },
             onError: (errors) => {
-                if (errors.timezone) open('general');
+                if (errors.timezone || errors.currency) open('general');
                 else open(errors.exclude_addresses || errors.exclude_pages ? 'privacy' : 'email');
             },
         });
@@ -343,6 +345,15 @@ function SiteForm({ site, link, active, open, sendsEmail, myAddress }: SiteFormP
                         onChange={(event) => setData('timezone', event.target.value)}
                         required
                         error={errors.timezone}
+                    />
+                    <Field
+                        label="Currency"
+                        value={data.currency}
+                        onChange={(event) => setData('currency', event.target.value.toUpperCase())}
+                        maxLength={3}
+                        required
+                        hint="The reports add only the revenue in this currency. Plume does not convert money."
+                        error={errors.currency}
                     />
                     <div className="flex items-center justify-between gap-4">
                         <div>

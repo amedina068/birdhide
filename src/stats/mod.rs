@@ -95,6 +95,9 @@ struct Sums {
     scrolled: i64,
     engaged_ms: i64,
     engaged: i64,
+    /// Thousandths of the currency of the site.
+    revenue: i64,
+    sales: i64,
 }
 
 type Groups = HashMap<Vec<String>, Sums>;
@@ -288,6 +291,8 @@ fn value(metric: Metric, sums: &Sums, row: &[String], query: &Query, totals: &To
         Metric::VisitDuration => json!(whole(ratio(sums.duration, sums.started)).unwrap_or(0)),
         Metric::ScrollDepth => json!(whole(ratio(sums.scroll, sums.scrolled))),
         Metric::TimeOnPage => json!(whole(ratio(sums.engaged_ms, sums.engaged * 1000))),
+        Metric::Revenue => json!(ratio(sums.revenue, 1000).unwrap_or(0.0)),
+        Metric::AverageRevenue => json!(ratio(sums.revenue, sums.sales * 1000).map(|value| decimals(Some(value)))),
         Metric::Percentage => json!(percent(sums.visitors, totals.percentage)),
         Metric::ConversionRate => {
             json!(percent(
@@ -321,10 +326,24 @@ fn compare(left: &Entry, right: &Entry, order_by: &[(Column, bool)]) -> Ordering
 }
 
 async fn collect(site: &Site, query: &Query) -> laravel::Result<Collected> {
-    if let Some(collected) = rollup::read(site, query).await? {
-        return Ok(collected);
+    let mut collected = match rollup::read(site, query).await? {
+        Some(collected) => collected,
+        None => measure(site, query).await?,
+    };
+    if query.metrics.iter().any(|metric| metric.of_revenue()) {
+        for pass in passes(site, query).await? {
+            // A sale can be in an hour in which no visit started, so this source can add a group.
+            for (key, sums) in read_revenue(site, query, &pass).await? {
+                add(collected.groups.entry(key).or_default(), &sums);
+            }
+        }
     }
 
+    Ok(collected)
+}
+
+/// The sums from the visits, the events and the imported days.
+async fn measure(site: &Site, query: &Query) -> laravel::Result<Collected> {
     let by_event = query.dimensions.iter().any(Dimension::of_event)
         || query.filters.iter().any(|filter| filter.uses(Dimension::of_event));
     let mut groups = Groups::new();
@@ -378,6 +397,8 @@ fn add(sums: &mut Sums, other: &Sums) {
     sums.scrolled += other.scrolled;
     sums.engaged_ms += other.engaged_ms;
     sums.engaged += other.engaged;
+    sums.revenue += other.revenue;
+    sums.sales += other.sales;
 }
 
 /// One page view can reach many goals, so a query by goal reads the events one time for each page goal.
@@ -544,20 +565,80 @@ async fn read_events(site: &Site, query: &Query, pass: &Pass, primary: bool) -> 
     Ok(groups(sql, query, false).await?.0)
 }
 
+/// The amounts of the events. Few events have one, so the index of these events makes this fast for each period.
+async fn read_revenue(site: &Site, query: &Query, pass: &Pass) -> laravel::Result<Groups> {
+    let mut sql = Sql::default();
+    sql.push("SELECT ");
+    select_dimensions(&mut sql, query, Source::Events, pass);
+    sql.push("SUM(e.revenue), COUNT(*) FROM events e ")
+        .push(visits_of(query))
+        .push("WHERE e.revenue IS NOT NULL AND e.site_id = ")
+        .int(site.id)
+        .push(" AND e.currency = ")
+        .text(&site.currency)
+        .push(" AND e.at >= ")
+        .int(query.range.start)
+        .push(" AND e.at < ")
+        .int(query.range.end);
+    match pass {
+        Pass::All => &mut sql,
+        Pass::CustomEvents => sql.push(" AND e.name <> 'pageview'"),
+        Pass::Page(name) => sql.push(" AND ").goal(name, false, Source::Events),
+    };
+    if !query.filters.is_empty() {
+        sql.push(" AND ").filters(&query.filters, Source::Events, &query.range);
+    }
+    group_by(&mut sql, query.dimensions.len());
+
+    let mut groups = Groups::new();
+    for row in sql.select().await? {
+        let count = query.dimensions.len();
+        let sales: i64 = row.try_get(count + 1)?;
+        if sales > 0 {
+            let sums = Sums {
+                revenue: row.try_get(count)?,
+                sales,
+                ..Sums::default()
+            };
+            add(groups.entry(key(&row, query)?).or_default(), &sums);
+        }
+    }
+
+    Ok(groups)
+}
+
+/// `true` when an event of the site has an amount in the currency of the site.
+pub async fn has_revenue(site: &Site) -> laravel::Result<bool> {
+    let (id, currency) = (site.id, &site.currency);
+    let found = db::query!(
+        "SELECT 1 FROM events INDEXED BY events_site_revenue
+         WHERE site_id = {id} AND revenue IS NOT NULL AND currency = {currency} LIMIT 1"
+    )
+    .scalar::<i64>()
+    .await?;
+
+    Ok(found.is_some())
+}
+
+/// The names of the group of a row, from its first columns.
+fn key(row: &db::Row, query: &Query) -> laravel::Result<Vec<String>> {
+    let mut key = Vec::with_capacity(query.dimensions.len());
+    for (index, dimension) in query.dimensions.iter().enumerate() {
+        let value: String = row.try_get(index)?;
+        key.push(match dimension {
+            Dimension::Time(unit) => query.range.label(*unit, value.parse().unwrap_or_default()),
+            _ => label(dimension, value),
+        });
+    }
+
+    Ok(key)
+}
+
 /// Read the rows of a statement. With `counted`, the last column has the number of all groups.
 async fn groups(sql: Sql, query: &Query, counted: bool) -> laravel::Result<(Groups, Option<usize>)> {
     let mut groups = Groups::new();
     let mut total = counted.then_some(0);
     for row in sql.select().await? {
-        let mut key = Vec::with_capacity(query.dimensions.len());
-        for (index, dimension) in query.dimensions.iter().enumerate() {
-            let value: String = row.try_get(index)?;
-            key.push(match dimension {
-                Dimension::Time(unit) => query.range.label(*unit, value.parse().unwrap_or_default()),
-                _ => label(dimension, value),
-            });
-        }
-
         if counted {
             total = usize::try_from(row.try_get::<i64>(query.dimensions.len() + 12)?).ok();
         }
@@ -569,7 +650,7 @@ async fn groups(sql: Sql, query: &Query, counted: bool) -> laravel::Result<(Grou
         if sums[0] == 0 && sums[4] == 0 && sums[9] == 0 && sums[11] == 0 {
             continue;
         }
-        add(groups.entry(key).or_default(), &Sums::from(sums));
+        add(groups.entry(key(&row, query)?).or_default(), &Sums::from(sums));
     }
 
     Ok((groups, total))
@@ -605,6 +686,8 @@ impl From<[i64; 12]> for Sums {
             scrolled,
             engaged_ms,
             engaged,
+            revenue: 0,
+            sales: 0,
         }
     }
 }

@@ -113,7 +113,8 @@ fn tools() -> Value {
                 "properties": {
                     "site": site,
                     "metrics": list("One or more of: visitors, visits, pageviews, events, views_per_visit, bounce_rate, \
-                        visit_duration, scroll_depth, time_on_page, percentage, conversion_rate, group_conversion_rate."),
+                        visit_duration, scroll_depth, time_on_page, percentage, conversion_rate, group_conversion_rate, revenue, average_revenue. The revenue is \
+                        in the currency of the site."),
                     "period": range,
                     "by": list("Zero or more of: minute, hour, day, week, month, page, entry_page, exit_page, hostname, \
                         goal, event, prop:<name>, channel, source, referrer, utm_source, utm_medium, utm_campaign, \

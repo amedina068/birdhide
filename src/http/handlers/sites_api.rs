@@ -12,9 +12,10 @@ use serde_json::{Value, json};
 use super::invitations;
 use super::stats_api::{error, find, scope};
 use crate::models::api_key::Scope;
-use crate::models::site::{is_domain, normalize_domain};
+use crate::models::note::MAX_TEXT;
+use crate::models::site::{is_currency, is_domain, normalize_domain};
 use crate::models::user::Role;
-use crate::models::{Funnel, Goal, Site, User};
+use crate::models::{Funnel, Goal, Note, Site, User};
 
 const MAX_EMAIL: usize = 255;
 
@@ -55,6 +56,7 @@ async fn describe(site: &Site) -> laravel::Result<Value> {
         "domain": site.domain,
         "timezone": site.timezone,
         "public": site.public,
+        "currency": site.currency,
         "keep_months": site.keep_months,
         "goals": goals,
         "funnels": funnels,
@@ -110,6 +112,7 @@ pub async fn show(Params(domain): Params<String>, request: Request) -> laravel::
 struct Change {
     timezone: Option<String>,
     public: Option<bool>,
+    currency: Option<String>,
 }
 
 pub async fn update(Params(domain): Params<String>, request: Request) -> laravel::Result<Response> {
@@ -126,7 +129,16 @@ pub async fn update(Params(domain): Params<String>, request: Request) -> laravel
         return Ok(refuse(&format!("The time zone {timezone} does not exist.")));
     }
     let public = input.public.unwrap_or(site.public);
-    update!(site { timezone, public }).await?;
+    let currency = input.currency.unwrap_or_else(|| site.currency.clone());
+    if !is_currency(&currency) {
+        return Ok(refuse("The currency must have three capital letters, for example USD."));
+    }
+    update!(site {
+        timezone,
+        public,
+        currency
+    })
+    .await?;
 
     Ok(Json(describe(&site).await?).into_response())
 }
@@ -191,6 +203,37 @@ pub async fn destroy_goal(Params((domain, id)): Params<(String, i64)>, request: 
         error(StatusCode::NOT_FOUND, "This goal does not exist.")
     } else {
         StatusCode::NO_CONTENT.into_response()
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewNote {
+    /// The default is the current day of the site.
+    day: Option<String>,
+    text: String,
+}
+
+pub async fn store_note(Params(domain): Params<String>, request: Request) -> laravel::Result<Response> {
+    let site = match site(&request, &domain).await? {
+        Ok(site) => site,
+        Err(response) => return Ok(response),
+    };
+    let input: NewNote = match read(&request) {
+        Ok(input) => input,
+        Err(response) => return Ok(response),
+    };
+    if input.text.trim().is_empty() || input.text.chars().count() > MAX_TEXT {
+        return Ok(refuse(&format!("The text must have 1 to {MAX_TEXT} characters.")));
+    }
+    let today = laravel::now().timestamp().to_zoned_datetime(site.tz()).date();
+    let day = input.day.unwrap_or_else(|| today.to_string());
+
+    Ok(match Note::add(&site, &day, &input.text).await? {
+        Ok(note) => Json(json!({ "id": note.id, "day": note.day, "text": note.text }))
+            .with_status(StatusCode::CREATED)
+            .into_response(),
+        Err(message) => refuse(message),
     })
 }
 

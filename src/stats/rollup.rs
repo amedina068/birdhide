@@ -521,6 +521,8 @@ fn columns_of(metric: Metric) -> &'static [&'static str] {
         Metric::VisitDuration => &["started", "duration"],
         Metric::ScrollDepth => &["scroll", "scrolled"],
         Metric::TimeOnPage => &["engaged_ms", "engaged"],
+        // These sums are not in the tables. `read_revenue` adds them.
+        Metric::Revenue | Metric::AverageRevenue => &[],
     }
 }
 

@@ -15,6 +15,16 @@ pub async fn show(site: Site, auth: Auth<User>, request: Request) -> laravel::Re
         Err(response) => return Ok(response),
     };
 
+    let is_member = match auth.user().await? {
+        Some(user) => user.has_site(site.id).await?,
+        None => false,
+    };
+    if body.wants_revenue() && !is_member {
+        return Ok(invalid(
+            "Only the people with access to this site can read its revenue.",
+        ));
+    }
+
     let run = async move { stats::run(&site, body).await };
 
     Ok(match for_reader(&auth, run).await? {

@@ -5,6 +5,7 @@ use laravel::time::tz::TimeZone;
 use laravel::validation::invalid;
 
 use crate::ingest::exclude;
+use crate::models::site::is_currency;
 use crate::models::{Funnel, Goal, Segment, Site};
 use crate::reports;
 
@@ -61,6 +62,8 @@ pub struct Settings {
     #[validate(between(0, 120))]
     #[serde(default)]
     keep_months: i64,
+    #[validate(max_length(3))]
+    currency: Option<String>,
 }
 
 pub async fn update(mut site: Site, Valid(input): Valid<Settings>) -> laravel::Result<Redirect> {
@@ -82,6 +85,12 @@ pub async fn update(mut site: Site, Valid(input): Valid<Settings>) -> laravel::R
         Ok(list) => list,
         Err(item) => invalid!(exclude_pages => format!("{item} is not a page. A page starts with /.")),
     };
+    let currency = input
+        .currency
+        .map_or_else(|| site.currency.clone(), |code| code.trim().to_uppercase());
+    if !is_currency(&currency) {
+        invalid!(currency => "Enter the three letters of a currency, for example USD.");
+    }
     update!(site {
         timezone: input.timezone,
         public: input.public,
@@ -92,7 +101,8 @@ pub async fn update(mut site: Site, Valid(input): Valid<Settings>) -> laravel::R
         alert_below: input.alert_below,
         exclude_addresses,
         exclude_pages,
-        keep_months: input.keep_months
+        keep_months: input.keep_months,
+        currency
     })
     .await?;
     inertia::flash("toast", "Settings saved.")?;

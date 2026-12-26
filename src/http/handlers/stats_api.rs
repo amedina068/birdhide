@@ -56,7 +56,7 @@ pub async fn site_list(scope: Scope) -> laravel::Result<Vec<Value>> {
     Ok(sites
         .iter()
         .filter(|site| scope.has(site))
-        .map(|site| json!({ "domain": site.domain, "timezone": site.timezone }))
+        .map(|site| json!({ "domain": site.domain, "timezone": site.timezone, "currency": site.currency }))
         .collect())
 }
 

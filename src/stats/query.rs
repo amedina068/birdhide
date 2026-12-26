@@ -76,6 +76,8 @@ pub enum Metric {
     Percentage,
     ConversionRate,
     GroupConversionRate,
+    Revenue,
+    AverageRevenue,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -171,6 +173,8 @@ impl Metric {
             "percentage" => Self::Percentage,
             "conversion_rate" => Self::ConversionRate,
             "group_conversion_rate" => Self::GroupConversionRate,
+            "revenue" => Self::Revenue,
+            "average_revenue" => Self::AverageRevenue,
             _ => return Err(format!("The metric {name} is not supported.")),
         })
     }
@@ -182,6 +186,10 @@ impl Metric {
 
     pub fn of_reading(self) -> bool {
         matches!(self, Self::ScrollDepth | Self::TimeOnPage)
+    }
+
+    pub fn of_revenue(self) -> bool {
+        matches!(self, Self::Revenue | Self::AverageRevenue)
     }
 }
 
@@ -340,6 +348,13 @@ impl Body {
     /// `true` when the range needs the first day with data.
     pub fn wants_all(&self) -> bool {
         self.period == "all"
+    }
+
+    /// `true` when the answer has amounts of money. The guests of a public site cannot read them.
+    pub fn wants_revenue(&self) -> bool {
+        self.metrics
+            .iter()
+            .any(|name| Metric::parse(name).is_ok_and(Metric::of_revenue))
     }
 
     /// The names of the dimensions and of the metrics, in the order of a row.

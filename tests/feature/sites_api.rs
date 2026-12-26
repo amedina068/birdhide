@@ -30,12 +30,23 @@ async fn a_key_that_can_manage_changes_the_sites(app: Application) -> laravel::R
         .assert_status(409);
     let id = goal.json()["id"].clone();
     app.get("/api/v1/sites/a.test").token(&key).await.assert_json(json!({
-        "domain": "a.test", "timezone": "America/Mexico_City", "public": true, "keep_months": 0,
+        "domain": "a.test", "timezone": "America/Mexico_City", "public": true, "currency": "USD", "keep_months": 0,
         "goals": [{ "id": id, "path": "/thanks" }], "funnels": [],
     }));
     let goal = format!("/api/v1/sites/a.test/goals/{id}");
     app.delete(&goal).token(&key).await.assert_no_content();
     app.delete(&goal).token(&key).await.assert_not_found();
+
+    let note = post(
+        "/api/v1/sites/a.test/notes",
+        json!({ "text": "Launch", "day": "2026-05-31" }),
+    )
+    .await;
+    note.assert_created()
+        .assert_json(json!({ "id": 1, "text": "Launch", "day": "2026-05-31" }));
+    for body in [json!({ "text": " " }), json!({ "text": "Launch", "day": "May 31" })] {
+        post("/api/v1/sites/a.test/notes", body).await.assert_bad_request();
+    }
 
     app.delete("/api/v1/sites/a.test").token(&key).await.assert_status(202);
 

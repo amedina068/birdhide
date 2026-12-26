@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Plume sends email with Amazon SES or Resend. Before, it had only Resend.
 - People can log in with Google, Microsoft or a server with OpenID Connect. See [Single sign-on](README.md#single-sign-on).
 - An administrator can require the two-step login.
+- Notes on the chart, for example for the launch of a product. The API can add a note after each deployment.
+- Revenue goals: an event can have an amount and a currency. The dashboard and the API show the total and the average revenue. The guests of a public dashboard do not see them.
 - The API can add, change and delete sites and goals, and invite people. It needs an API key that can change the sites. The keys from before only read.
 - The command `mail:test` sends a test email.
 

@@ -6,8 +6,8 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 
 use crate::http::handlers::{
-    api_keys, funnels, goals, invitations, passwords, people, reports, search_console, segments, sessions, setup,
-    site_settings, sites, sso, transfers, two_factor_settings,
+    api_keys, funnels, goals, invitations, notes, passwords, people, reports, search_console, segments, sessions,
+    setup, site_settings, sites, sso, transfers, two_factor_settings,
 };
 use crate::http::middleware::{admin_only, can_edit_site};
 
@@ -75,6 +75,8 @@ pub fn routes(route: &mut Router) {
             route.delete("/sites/{site}/goals/{id}", goals::destroy);
             route.post("/sites/{site}/funnels", funnels::store);
             route.delete("/sites/{site}/funnels/{id}", funnels::destroy);
+            route.post("/sites/{site}/notes", notes::store);
+            route.delete("/sites/{site}/notes/{id}", notes::destroy);
             route.post("/sites/{site}/segments", segments::store);
             route.put("/sites/{site}/segments/{id}", segments::update);
             route.delete("/sites/{site}/segments/{id}", segments::destroy);

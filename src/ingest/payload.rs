@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use url::Url;
 
 use super::source::strip_www;
-use crate::models::site::normalize_domain;
+use crate::models::site::{is_currency, normalize_domain};
 
 const MAX_URL: usize = 2_000;
 const MAX_NAME: usize = 120;
@@ -12,6 +12,7 @@ const MAX_PROPS: usize = 30;
 const MAX_PROP_KEY: usize = 300;
 const MAX_PROP_VALUE: usize = 2_000;
 const MAX_PROPS_SIZE: usize = 8_000;
+const MAX_AMOUNT: f64 = 1e9;
 /// An engagement report longer than one day is a clock error.
 const MAX_ENGAGED_MS: i64 = 86_400_000;
 
@@ -27,6 +28,8 @@ pub struct Payload {
     pub interactive: bool,
     pub engaged_ms: i64,
     pub scroll: Option<i64>,
+    /// Thousandths of a currency, and the code of this currency.
+    pub revenue: Option<(i64, String)>,
 }
 
 impl Payload {
@@ -86,6 +89,7 @@ impl Payload {
 
         Ok(Self {
             props: props(get("props"))?,
+            revenue: get("revenue").map(revenue).transpose()?,
             referrer: get("referrer")
                 .and_then(Value::as_str)
                 .map(|referrer| referrer.chars().take(MAX_URL).collect()),
@@ -149,6 +153,25 @@ fn props(value: Option<&Value>) -> Result<Map<String, Value>, &'static str> {
     Ok(props)
 }
 
+/// An amount as a number or as text, because many shops keep it as text. A refund is less than zero.
+#[allow(clippy::cast_possible_truncation, reason = "the amount has a limit")]
+fn revenue(value: &Value) -> Result<(i64, String), &'static str> {
+    let error =
+        "The revenue must have an amount and a currency, for example {\"amount\": 19.9, \"currency\": \"USD\"}.";
+    let amount = match &value["amount"] {
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) => text.trim().parse().ok(),
+        _ => None,
+    };
+    let amount = amount.filter(|amount: &f64| amount.abs() <= MAX_AMOUNT).ok_or(error)?;
+    let currency = value["currency"].as_str().unwrap_or_default().trim().to_uppercase();
+    if !is_currency(&currency) {
+        return Err(error);
+    }
+
+    Ok(((amount * 1000.0).round() as i64, currency))
+}
+
 fn percent_decode(path: &str) -> String {
     let bytes = path.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
@@ -206,6 +229,9 @@ mod tests {
             r#"{"url":"https://a.dev"}"#,
             r#"{"name":"a","url":"nope"}"#,
             r#"{"name":"a","url":"https://a.dev","props":"plan"}"#,
+            r#"{"name":"a","url":"https://a.dev","revenue":5}"#,
+            r#"{"name":"a","url":"https://a.dev","revenue":{"amount":"NaN","currency":"USD"}}"#,
+            r#"{"name":"a","url":"https://a.dev","revenue":{"amount":5,"currency":"dollar"}}"#,
         ] {
             assert!(Payload::parse(body.as_bytes()).is_err(), "{body}");
         }

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
     ArrowDown,
     ArrowUp,
+    Banknote,
     DoorOpen,
     Eye,
     Layers,
     type LucideIcon,
     MoveVertical,
+    Receipt,
     Target,
     Timer,
     Undo2,
@@ -15,21 +17,23 @@ import {
 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { dateRange, hasGoal, intervals, PERIODS, type Site, type View } from '@/lib/dashboard';
+import { dateRange, hasGoal, intervals, type Note, PERIODS, type Site, type View } from '@/lib/dashboard';
 import { formatMetric, formatRange, MEANINGS, METRICS } from '@/lib/format';
 import { type Report, useReport } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 import { Chart } from './chart';
 import { Failure } from './failure';
+import { Notes } from './notes';
 
 /** The headline numbers depend on the filters: a goal has conversions, and one page has a reading time. */
-function headlineMetrics(view: View) {
-    if (hasGoal(view.filters)) return ['visitors', 'events', 'conversion_rate'];
+function headlineMetrics(view: View, site: Site) {
+    const money = site.revenue ? ['revenue', 'average_revenue'] : [];
+    if (hasGoal(view.filters)) return ['visitors', 'events', 'conversion_rate', ...money];
     if (view.period === 'realtime') return ['visitors', 'visits', 'pageviews'];
     if (view.filters.some(([dimension]) => dimension === 'page')) {
         return ['visitors', 'visits', 'pageviews', 'bounce_rate', 'time_on_page', 'scroll_depth'];
     }
-    return ['visitors', 'visits', 'pageviews', 'views_per_visit', 'bounce_rate', 'visit_duration'];
+    return ['visitors', 'visits', 'pageviews', 'views_per_visit', 'bounce_rate', 'visit_duration', ...money];
 }
 
 interface Props {
@@ -37,11 +41,13 @@ interface Props {
     view: View;
     change: (view: Partial<View>) => void;
     tick: number;
+    notes: Note[];
+    canEdit: boolean;
     className?: string;
 }
 
-export function Overview({ site, view, change, tick, className }: Props) {
-    const metrics = headlineMetrics(view);
+export function Overview({ site, view, change, tick, notes, canEdit, className }: Props) {
+    const metrics = headlineMetrics(view, site);
     const metric = metrics.includes(view.metric) ? view.metric : metrics[0];
     const units = intervals(view);
     const unit = units.includes(view.interval) ? view.interval : units[0];
@@ -90,6 +96,7 @@ export function Overview({ site, view, change, tick, className }: Props) {
                 <p className="text-muted-foreground order-last w-full text-sm">{MEANINGS[metric]}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
                     <Legend report={chart.data} timezone={site.timezone} />
+                    <Notes site={site} notes={notes} canEdit={canEdit} />
                     {units.length > 1 && (
                         <Select value={unit} onValueChange={(interval) => change({ interval })}>
                             <SelectTrigger size="sm" aria-label="Interval of the chart">
@@ -123,6 +130,7 @@ export function Overview({ site, view, change, tick, className }: Props) {
                             metric={metric}
                             unit={unit}
                             timezone={site.timezone}
+                            notes={notes}
                             onSelect={(from, to) => change({ period: 'custom', from, to, interval: '' })}
                         />
                     </div>
@@ -131,7 +139,12 @@ export function Overview({ site, view, change, tick, className }: Props) {
                 )}
             </div>
             <div
-                className="grid grid-cols-2 border-t sm:grid-cols-3 xl:grid-cols-6"
+                className={cn(
+                    'grid grid-cols-2 border-t',
+                    metrics.length === 5 && 'sm:grid-cols-5',
+                    metrics.length === 8 && 'sm:grid-cols-4',
+                    [3, 6].includes(metrics.length) && 'sm:grid-cols-3 xl:grid-cols-6',
+                )}
                 role="group"
                 aria-label="Metric of the chart"
             >
@@ -184,6 +197,8 @@ const ICONS: Record<string, LucideIcon> = {
     conversion_rate: Target,
     scroll_depth: MoveVertical,
     time_on_page: Timer,
+    revenue: Banknote,
+    average_revenue: Receipt,
 };
 
 function MetricIcon({ metric }: { metric: string }) {

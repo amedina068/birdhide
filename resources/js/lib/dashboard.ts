@@ -6,12 +6,22 @@ export interface Site {
     domain: string;
     timezone: string;
     public: boolean;
+    currency: string;
+    /** An event has an amount, and the person can see it. */
+    revenue: boolean;
 }
 
 export interface Segment {
     id: number;
     name: string;
     filters: Filter[];
+}
+
+export interface Note {
+    id: number;
+    /** A day of the site, for example `2026-05-31`. */
+    day: string;
+    text: string;
 }
 
 export const PERIODS: [string, string][] = [

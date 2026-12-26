@@ -73,6 +73,15 @@ pub async fn fill(site: &Site) -> laravel::Result<()> {
         .await?;
         db::query!(
             tx,
+            "INSERT INTO events (site_id, visit_id, visitor, at, name, hostname, path, revenue, currency)
+             SELECT {id}, visit_id, visitor, at + 60, 'Purchase', {domain}, '/pricing',
+                CASE abs(random() % 3) WHEN 0 THEN 99000 ELSE 29000 END, 'USD'
+             FROM events WHERE site_id = {id} AND visit_id > {last} AND name = 'Signup' AND abs(random() % 4) = 0"
+        )
+        .insert()
+        .await?;
+        db::query!(
+            tx,
             "UPDATE visits SET exit_page = (
                 SELECT path FROM events WHERE visit_id = visits.id AND name = 'pageview' ORDER BY events.id DESC LIMIT 1
              ) WHERE site_id = {id} AND id > {last}"

@@ -239,7 +239,10 @@ async fn it_counts_the_current_visitors(app: Application) -> laravel::Result<()>
     response.assert_ok();
     assert_eq!(response.json(), json!({ "visitors": 1 }));
     let sites = app.get("/api/v1/sites").token(&token).await.json();
-    assert_eq!(sites["sites"], json!([{ "domain": site.domain, "timezone": "UTC" }]));
+    assert_eq!(
+        sites["sites"],
+        json!([{ "domain": site.domain, "timezone": "UTC", "currency": "USD" }])
+    );
     app.get("/api/v1/sites").await.assert_unauthorized();
     app.post("/api/v1/query")
         .header("content-type", "application/json")

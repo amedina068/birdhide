@@ -15,6 +15,8 @@ export const METRICS: Record<string, string> = {
     scroll_depth: 'Scroll depth',
     time_on_page: 'Time on page',
     percentage: 'Share',
+    revenue: 'Revenue',
+    average_revenue: 'Average revenue',
     clicks: 'Clicks',
     impressions: 'Impressions',
     ctr: 'Click rate',
@@ -31,9 +33,29 @@ export const MEANINGS: Record<string, string> = {
     visit_duration: 'The time from the first to the last action of a visit, on average.',
     events: 'Each time that the goal happens. One person can count many times.',
     conversion_rate: 'The visitors that reach the goal.',
+    revenue: 'The amounts of all the events, in the currency of the site.',
+    average_revenue: 'The amount of one event, on average.',
     scroll_depth: 'The part of the page that a person sees, on average.',
     time_on_page: 'The time that a person looks at the page, on average.',
 };
+
+let currency = 'USD';
+
+/** One dashboard is open at a time, so all its numbers have the same currency. */
+export function setCurrency(code: string) {
+    currency = code;
+}
+
+function formatMoney(value: number, exact: boolean) {
+    const short = !exact && Math.abs(value) >= 10_000;
+    return new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'narrowSymbol',
+        ...(short && { notation: 'compact', maximumFractionDigits: 1 }),
+        ...(!exact && !short && Number.isInteger(value) && { maximumFractionDigits: 0 }),
+    }).format(value);
+}
 
 export function formatMetric(metric: string, value: number | null | undefined, exact = false) {
     if (value === null || value === undefined) return '–';
@@ -46,6 +68,9 @@ export function formatMetric(metric: string, value: number | null | undefined, e
         case 'percentage':
         case 'ctr':
             return `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)}%`;
+        case 'revenue':
+        case 'average_revenue':
+            return formatMoney(value, exact);
         case 'visit_duration':
         case 'time_on_page':
             return formatDuration(value);

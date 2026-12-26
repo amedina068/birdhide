@@ -19,12 +19,15 @@ import { FilterList, FilterMenu, PeriodMenu, SaveSegment, SegmentMenu } from '@/
 import { Welcome } from '@/components/dashboard/welcome';
 import { Button } from '@/components/ui/button';
 import AppLayout, { RailLink } from '@/layouts/app-layout';
-import { type Segment, type Site, useView } from '@/lib/dashboard';
+import { type Note, type Segment, type Site, useView } from '@/lib/dashboard';
+import { setCurrency } from '@/lib/format';
 
 interface Props {
-    site: Site;
+    site: Omit<Site, 'revenue'>;
+    has_revenue: boolean;
     funnels: { id: number; name: string }[];
     segments: Segment[];
+    notes: Note[];
     has_data: boolean;
     /** The first visit was today. The period of 28 days ends yesterday, so it has no data yet. */
     is_new: boolean;
@@ -40,7 +43,21 @@ export default function Show(props: Props) {
     return <Dashboard key={String(props.has_data)} {...props} />;
 }
 
-function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_searches, sites, app_url }: Props) {
+function Dashboard({
+    site: stored,
+    has_revenue,
+    funnels,
+    segments,
+    notes,
+    has_data,
+    is_new,
+    can_edit,
+    has_searches,
+    sites,
+    app_url,
+}: Props) {
+    const site = { ...stored, revenue: has_revenue };
+    setCurrency(site.currency);
     const [view, change] = useView(is_new ? 'today' : '28d');
     const { current, tick, offline, refresh } = useLive(site.domain, has_data);
     const panel = { site, view, change, tick };
@@ -105,7 +122,12 @@ function Dashboard({ site, funnels, segments, has_data, is_new, can_edit, has_se
             </div>
             {has_data ? (
                 <div className="grid gap-4 md:grid-cols-2 lg:gap-5 min-[84rem]:grid-cols-6">
-                    <Overview className="md:col-span-2 min-[84rem]:col-span-6" {...panel} />
+                    <Overview
+                        className="md:col-span-2 min-[84rem]:col-span-6"
+                        notes={notes}
+                        canEdit={can_edit}
+                        {...panel}
+                    />
                     <SourcesPanel className="min-[84rem]:col-span-2" hasSearches={has_searches} {...panel} />
                     <DimensionPanel
                         className="min-[84rem]:col-span-2"

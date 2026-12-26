@@ -30,6 +30,7 @@ curl -i https://stats.example.com/api/v1/events \
 | `site` | The domain of the site in Plume. The default is the host of `url`. For more than one site, divide the domains by commas. |
 | `referrer` | The address of the page before this one |
 | `props` | An object with a maximum of 30 properties and 8000 bytes. A name can have 300 bytes and a value can have 2000 bytes. Plume ignores lists and objects in it. |
+| `revenue` | An object with the `amount` and the `currency` of a sale, for example `{"amount": 19.9, "currency": "USD"}`. A refund has an amount less than zero. |
 | `interactive` | `false` for an event that is not an action of the visitor. The visit then stays a bounce. |
 
 If your server sends the event, send the `User-Agent` and the address of the visitor. Without them, all visitors look like one visitor. Plume uses the last address in `X-Forwarded-For` that is not in `TRUSTED_PROXIES`. Thus, add the address of your server to `TRUSTED_PROXIES`, and keep the networks of your proxies in it. The automatic HTTPS of `APP_DOMAIN` ignores this header from your server, so use another proxy for this function.
@@ -72,7 +73,7 @@ curl https://stats.example.com/api/v1/query \
 |---|---|
 | `site` | The domain of the site |
 | `period` | See [Periods](#periods) |
-| `metrics` | `visitors`, `visits`, `pageviews`, `events`, `views_per_visit`, `bounce_rate`, `visit_duration`, `scroll_depth`, `time_on_page`, `percentage`, `conversion_rate`, `group_conversion_rate` |
+| `metrics` | `visitors`, `visits`, `pageviews`, `events`, `views_per_visit`, `bounce_rate`, `visit_duration`, `scroll_depth`, `time_on_page`, `percentage`, `conversion_rate`, `group_conversion_rate`, `revenue`, `average_revenue` |
 | `by` | Optional. The dimensions that divide the report into rows. See [Dimensions](#dimensions). |
 | `filters` | Optional. See [Filters](#filters). |
 | `sort` | Optional. A list of metrics or dimensions of the query. A minus sign sorts from high to low, for example `["-visitors"]`. |
@@ -80,6 +81,8 @@ curl https://stats.example.com/api/v1/query \
 | `count` | `true` adds `count`, the number of all rows |
 | `labels` | `true` adds `labels`, a list with each interval of the period |
 | `compare` | `previous_period` or `year_over_year` adds `comparison`, the same report for the earlier period |
+
+`revenue` adds only the amounts in the currency of the site. Plume does not convert money.
 
 An unknown field gets an error, so a wrong name does not change a report silently.
 
@@ -126,7 +129,7 @@ curl -H "Authorization: Bearer $KEY" https://stats.example.com/api/v1/sites
 ```
 
 ```json
-{ "sites": [{ "domain": "example.com", "timezone": "UTC" }] }
+{ "sites": [{ "domain": "example.com", "timezone": "UTC", "currency": "USD" }] }
 ```
 
 ## Count the current visitors
@@ -147,10 +150,11 @@ These endpoints need an API key that can change the sites. Select this option on
 |---|---|---|
 | `POST /api/v1/sites` | `{"domain": "example.com", "timezone": "UTC"}` | `201` with the site |
 | `GET /api/v1/sites/<domain>` | | The site, its goals and its funnels |
-| `PATCH /api/v1/sites/<domain>` | `{"timezone": "America/Mexico_City", "public": true}`. Each field is optional. | The site |
+| `PATCH /api/v1/sites/<domain>` | `{"timezone": "America/Mexico_City", "public": true, "currency": "USD"}`. Each field is optional. | The site |
 | `DELETE /api/v1/sites/<domain>` | | `202`. The server deletes the site and all its data in the background. |
 | `POST /api/v1/sites/<domain>/goals` | `{"path": "/thanks"}` | `201` with the `id` of the goal |
 | `DELETE /api/v1/sites/<domain>/goals/<id>` | | `204` |
+| `POST /api/v1/sites/<domain>/notes` | `{"text": "New version", "day": "2026-05-31"}`. The default day is today. | `201`. The chart shows the text on this day. |
 | `POST /api/v1/sites/<domain>/invitations` | `{"email": "ana@example.com", "role": "viewer"}`. The role is `viewer` or `editor`. | `201` with a `link` for this person |
 
 CAUTION: You cannot undo the deletion of a site.

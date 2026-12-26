@@ -210,7 +210,7 @@ async fn a_key_of_one_site_does_not_read_the_other_sites(app: Application) -> la
     app.get("/api/v1/sites")
         .token(&token)
         .await
-        .assert_json(json!({ "sites": [{ "domain": site.domain, "timezone": site.timezone }] }));
+        .assert_json(json!({ "sites": [{ "domain": site.domain, "timezone": site.timezone, "currency": "USD" }] }));
     let current = async |domain: &str| app.get(format!("/api/v1/sites/{domain}/current")).token(&token).await;
     current(&site.domain).await.assert_ok();
     current(&other.domain).await.assert_not_found();
@@ -232,6 +232,38 @@ async fn a_key_of_one_site_does_not_read_the_other_sites(app: Application) -> la
     // The key must not become a key for all sites.
     site.erase().await?;
     assert_eq!(api_key::scope(&token).await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_person_with_access_sees_the_notes(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let site = Site::factory().public().create().await?;
+    let page = format!("/sites/{}", site.domain);
+    let note = |day: &str| json!({ "day": day, "text": "Secret launch" });
+    app.post(format!("{page}/notes"))
+        .json(note("2026-05-31"))
+        .await
+        .assert_unauthorized();
+    app.post(format!("{page}/notes"))
+        .acting_as(&user)
+        .form(note("yesterday"))
+        .await
+        .assert_invalid(&["day"]);
+    app.post(format!("{page}/notes"))
+        .acting_as(&user)
+        .form(note("2026-05-31"))
+        .await
+        .assert_redirect();
+
+    app.get(&page).acting_as(&user).await.assert_see("Secret launch");
+    app.get(&page).await.assert_ok().assert_dont_see("Secret launch");
+    app.delete(format!("{page}/notes/1"))
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+    app.get(&page).acting_as(&user).await.assert_dont_see("Secret launch");
 
     Ok(())
 }

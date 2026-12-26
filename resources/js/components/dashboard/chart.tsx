@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { formatMetric, formatTime, METRICS } from '@/lib/format';
+import type { Note } from '@/lib/dashboard';
 import type { Report } from '@/lib/stats';
 import { cn } from '@/lib/utils';
 
@@ -14,6 +15,7 @@ interface Props {
     metric: string;
     unit: string;
     timezone: string;
+    notes: Note[];
     /** Show the days of one point. */
     onSelect: (from: string, to: string) => void;
 }
@@ -38,6 +40,19 @@ function axis(metric: string, value: number) {
     return Array.from({ length: Math.max(Math.ceil(value / step), 2) + 1 }, (_, index) => index * step);
 }
 
+/** The notes of each column. An hour chart shows a note at the start of its day. */
+function placeNotes(notes: Note[], report: Report, unit: string) {
+    const labels = (report.meta.time_labels ?? []).map((label) => label.slice(0, 10));
+    const last = report.meta.days?.[1] ?? '';
+    const places = new Map<number, string[]>();
+    for (const { day, text } of notes) {
+        const index =
+            unit === 'hour' || unit === 'minute' ? labels.indexOf(day) : labels.findLastIndex((label) => label <= day);
+        if (index >= 0 && day <= last) places.set(index, [...(places.get(index) ?? []), text]);
+    }
+    return places;
+}
+
 /** A bucket that contains the present time is not complete. */
 function isNow(label: string, unit: string, now: string) {
     if (unit === 'week') return Date.parse(now.slice(0, 10)) - Date.parse(label.slice(0, 10)) < 7 * 86_400_000;
@@ -45,7 +60,7 @@ function isNow(label: string, unit: string, now: string) {
     return length !== undefined && label.slice(0, length) === now.slice(0, length);
 }
 
-export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
+export function Chart({ report, metric, unit, timezone, notes, onSelect }: Props) {
     const box = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(800);
     const [active, setActive] = useState<number | null>(null);
@@ -73,6 +88,7 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
     const previous = compared.some((value) => value) ? compared : [];
     const previousLabels = report.comparison?.meta.time_labels ?? [];
 
+    const places = placeNotes(notes, report, unit);
     const ticks = axis(metric, Math.max(...current.map((value) => value ?? 0), ...previous.map((value) => value ?? 0)));
     const max = ticks[ticks.length - 1];
     const plot = Math.max(width - LEFT - RIGHT, 1);
@@ -199,6 +215,12 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                         />
                     );
                 })}
+                {[...places.keys()].map((index) => (
+                    <g key={index} className="stroke-foreground" aria-hidden>
+                        <line x1={x(index)} x2={x(index)} y1={TOP} y2={y(0)} strokeDasharray="2 3" opacity="0.5" />
+                        <circle cx={x(index)} cy={TOP - 5} r="4" strokeWidth="2" className="fill-card" />
+                    </g>
+                ))}
             </svg>
             {active !== null && labels[active] && (
                 <div
@@ -220,6 +242,11 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                         </strong>
                     </span>
                     {open && active === drawn - 1 && <span className="opacity-70">Not complete</span>}
+                    {places.get(active)?.map((text, index) => (
+                        <span key={index} className="order-last max-w-64 border-t pt-1 whitespace-normal wrap-anywhere">
+                            {text}
+                        </span>
+                    ))}
                     {previous.length > 0 && previousLabels[active] && (
                         <span className="flex items-center gap-2 opacity-75">
                             <i className="bg-before size-2 rounded-[2px]" aria-hidden />
@@ -238,6 +265,7 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                         <th scope="col">Time</th>
                         <th scope="col">{METRICS[metric]}</th>
                         {previous.length > 0 && <th scope="col">Comparison</th>}
+                        {places.size > 0 && <th scope="col">Notes</th>}
                     </tr>
                 </thead>
                 <tbody>
@@ -246,6 +274,7 @@ export function Chart({ report, metric, unit, timezone, onSelect }: Props) {
                             <th scope="row">{formatTime(label, unit, true)}</th>
                             <td>{formatMetric(metric, current[index], true)}</td>
                             {previous.length > 0 && <td>{formatMetric(metric, previous[index], true)}</td>}
+                            {places.size > 0 && <td>{places.get(index)?.join('. ')}</td>}
                         </tr>
                     ))}
                 </tbody>
