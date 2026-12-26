@@ -83,7 +83,7 @@ pub async fn accept(
         return Ok(redirect!(show, token));
     };
     // The link replaces the password only. A person with a second step logs in with both steps.
-    if two_factor::is_on(&user).await? || sso::is_required(user.role) {
+    if two_factor::is_on(&user).await? || two_factor::needs_provider(&user).await? || sso::is_required(user.role) {
         return Ok(redirect!(sessions::create));
     }
     auth.login(&user).remember(true).await?;

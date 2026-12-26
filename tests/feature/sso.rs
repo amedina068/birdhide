@@ -34,7 +34,12 @@ fn with_oidc() -> Application {
 }
 
 fn google(id: &str, email: &str) -> social::SocialFake {
-    social::fake().with(Provider::GOOGLE, social::User::fake(id).verified_email(email))
+    social::fake().with(
+        Provider::GOOGLE,
+        social::User::fake(id)
+            .verified_email(email)
+            .raw(json!({ "hd": "corp.test" })),
+    )
 }
 
 #[laravel::test(app = with_google)]
@@ -168,6 +173,21 @@ async fn openid_connect_reads_the_addresses_of_the_server(app: Application) -> l
     let ana = User::query().first().await?.expect("a person");
     assert_eq!(ana.provider.as_deref(), Some("oidc"));
 
+    // This server does not say that it confirmed the email. It cannot give the account of an administrator.
+    let mut admin = ana;
+    laravel::model::update!(admin {
+        role: Role::Admin,
+        provider: None::<String>
+    })
+    .await?;
+    let (response, state) = start().await;
+    app.get(format!("/auth/oidc/callback?code=c&state={state}"))
+        .with_cookies_from(&response)
+        .await
+        .assert_redirect_to("/login");
+    let admin = User::query().filter(User::id.eq(admin.id)).first().await?;
+    assert_eq!(admin.expect("a person").provider, None);
+
     Ok(())
 }
 
@@ -202,6 +222,57 @@ async fn an_administrator_can_require_the_second_step(app: Application) -> larav
 
     turn_on(&viewer).await?;
     app.get("/").acting_as(&viewer).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test(app = with_google)]
+async fn a_personal_account_does_not_create_a_person(app: Application) -> laravel::Result<()> {
+    let _google = social::fake().with(
+        Provider::GOOGLE,
+        social::User::fake("1")
+            .verified_email("former@corp.test")
+            .raw(json!({})),
+    );
+    app.get(CALLBACK).await.assert_redirect_to("/login");
+    assert_eq!(User::query().get().await?.len(), 0);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_google)]
+async fn the_first_login_ends_the_password_of_an_invitation(app: Application) -> laravel::Result<()> {
+    let viewer = User::factory().role(Role::Viewer).create().await?;
+    let admin = User::factory().create().await?;
+    for (id, user) in [("1", &viewer), ("2", &admin)] {
+        let _google = google(id, &user.email);
+        app.get(CALLBACK).await.assert_redirect_to("/");
+    }
+    let password = async |id: u64| -> laravel::Result<_> {
+        let user = User::query().filter(User::id.eq(id)).first().await?.expect("a person");
+        assert_eq!(user.provider.as_deref(), Some("google"));
+        Ok(user.password)
+    };
+    assert_ne!(password(viewer.id).await?.as_str(), viewer.password.as_str());
+    assert_eq!(password(admin.id).await?.as_str(), admin.password.as_str());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invitation_does_not_skip_the_required_second_step(app: Application) -> laravel::Result<()> {
+    let user = User::factory().role(Role::Viewer).create().await?;
+    let id = user.id;
+    laravel::db::query!("UPDATE users SET provider = 'google', provider_id = '1' WHERE id = {id}")
+        .update()
+        .await?;
+    two_factor::set_required(true).await?;
+    let link = invitations::invite(&user.email, Role::Viewer, true, &[]).await?;
+    let path = link.strip_prefix("http://localhost").expect("a local address");
+    app.post(path)
+        .form(json!({ "password": "a-new-password", "password_confirmation": "a-new-password" }))
+        .await
+        .assert_redirect_to("/login");
 
     Ok(())
 }

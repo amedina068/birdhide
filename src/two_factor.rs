@@ -48,6 +48,11 @@ pub async fn is_missing(user: &User) -> laravel::Result<bool> {
     Ok(user.provider.is_none() && is_required().await? && !is_on(user).await?)
 }
 
+/// `true` when only the provider can log this person in, because a password login has no second step.
+pub async fn needs_provider(user: &User) -> laravel::Result<bool> {
+    Ok(user.provider.is_some() && is_required().await? && !is_on(user).await?)
+}
+
 /// Store a new secret and return it. It has no effect before the person sends a code of it.
 pub async fn start(user: &User) -> laravel::Result<String> {
     let mut bytes = [0_u8; 20];

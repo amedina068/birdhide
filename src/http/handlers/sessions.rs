@@ -48,7 +48,7 @@ pub async fn store(auth: Auth<User>, request: ValidRequest<Login>) -> laravel::R
     if sso::is_required(user.role) {
         invalid!(email => "This server has no password login. Use the button of your organization.");
     }
-    if user.provider.is_some() && two_factor::is_required().await? && !two_factor::is_on(&user).await? {
+    if two_factor::needs_provider(&user).await? {
         invalid!(email => "Use the button of your organization. The password login needs a second step on this server.");
     }
     if two_factor::is_on(&user).await? {

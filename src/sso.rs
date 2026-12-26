@@ -13,6 +13,8 @@ use crate::models::User;
 use crate::models::user::Role;
 
 pub const OIDC: &str = "oidc";
+/// The tenant of all personal Microsoft accounts.
+const MICROSOFT_PERSONAL: &str = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 /// The addresses of the provider with OpenID Connect.
 #[derive(Debug, Deserialize)]
@@ -116,9 +118,19 @@ pub async fn person(profile: &social::User) -> laravel::Result<Result<User, &'st
     {
         return Ok(Ok(user));
     }
-    let Some(email) = email(profile) else {
+    let Some((email, confirmed)) = email(profile) else {
         return Ok(Err("The provider did not confirm your email address."));
     };
+    let known = User::query().filter(User::email.eq(&email)).first().await?;
+    // Without a confirmation, a person can write the email of another person at the provider.
+    if let Some(user) = &known
+        && !confirmed
+        && (user.role == Role::Admin || user.provider.is_some())
+    {
+        return Ok(Err(
+            "The provider did not confirm your email address. Log in with your password.",
+        ));
+    }
 
     // An open invitation also has the role and the sites.
     if let Some(invitation) = invitations::find_by_email(&email).await? {
@@ -128,7 +140,7 @@ pub async fn person(profile: &social::User) -> laravel::Result<Result<User, &'st
             return Ok(Ok(user));
         }
     }
-    if let Some(mut user) = User::query().filter(User::email.eq(&email)).first().await? {
+    if let Some(mut user) = known {
         if user.provider.as_deref() == Some(provider) {
             return Ok(Err(
                 "This email has another account at the provider. Ask your administrator to delete the old person.",
@@ -137,7 +149,7 @@ pub async fn person(profile: &social::User) -> laravel::Result<Result<User, &'st
         link(&mut user, profile).await?;
         return Ok(Ok(user));
     }
-    if !in_domains(&email) {
+    if !in_domains(&email) || !is_of_organization(profile) {
         return Ok(Err(
             "You have no account on this server. Ask your administrator for an invitation.",
         ));
@@ -157,7 +169,16 @@ pub async fn person(profile: &social::User) -> laravel::Result<Result<User, &'st
     Ok(Ok(user))
 }
 
+/// The person who opened an invitation link chose the password, and can be another person. A new password also ends the
+/// sessions. An administrator keeps the password, because the provider can have a fault.
 async fn link(user: &mut User, profile: &social::User) -> laravel::Result<()> {
+    if user.role != Role::Admin {
+        let password = laravel::str::random(40);
+        update!(user {
+            password: password.as_str()
+        })
+        .await?;
+    }
     update!(user {
         provider: profile.provider.as_str().to_owned(),
         provider_id: profile.id.clone()
@@ -165,16 +186,29 @@ async fn link(user: &mut User, profile: &social::User) -> laravel::Result<()> {
     .await
 }
 
-fn email(profile: &social::User) -> Option<String> {
+/// The email, and `true` when the provider confirmed it.
+fn email(profile: &social::User) -> Option<(String, bool)> {
     if let Some(email) = profile.verified_email() {
-        return Some(email.to_lowercase());
+        return Some((email.to_lowercase(), true));
     }
     // Many servers do not send `email_verified`. The person who installed Plume selected this server.
     let claim = &profile.raw["email_verified"];
     let denied = claim == false || claim == "false";
     let email = profile.email.as_ref()?;
 
-    (profile.provider.as_str() == OIDC && !denied).then(|| email.address.to_lowercase())
+    (profile.provider.as_str() == OIDC && !denied).then(|| (email.address.to_lowercase(), false))
+}
+
+/// A personal account can have an email of the organization, also after the person left. Only the accounts that the
+/// organization controls can create a person.
+fn is_of_organization(profile: &social::User) -> bool {
+    match profile.provider.as_str() {
+        "google" => profile.raw["hd"].is_string(),
+        "microsoft" => profile.raw["tid"]
+            .as_str()
+            .is_some_and(|tenant| tenant != MICROSOFT_PERSONAL),
+        _ => true,
+    }
 }
 
 fn in_domains(email: &str) -> bool {

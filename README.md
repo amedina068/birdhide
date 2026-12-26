@@ -250,8 +250,12 @@ People can log in with Google, Microsoft, or a server with OpenID Connect, for e
 
 The provider confirms the email address. A person with this address in Plume, or with an open invitation, gets the same access.
 
-- `SSO_DOMAINS=example.com` gives an account to each person with an email of this domain. The account is a viewer of all sites. Without this variable, only invited people can log in.
+- `SSO_DOMAINS=example.com` gives an account to each person with an email of this domain. The account is a viewer of all sites. Without this variable, only invited people can log in. A personal Google or Microsoft account cannot get an account in this way.
 - `SSO_ONLY=true` stops the password login of all people except the administrators.
+
+The first login with a provider removes the password of the person. Administrators keep the password, because the provider can have a fault.
+
+If the provider does not confirm the email address, an administrator must log in with the password.
 
 A session of this login ends after two hours with no activity. If you remove a person from the provider, also delete the person in Plume.
 

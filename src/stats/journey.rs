@@ -13,6 +13,9 @@ use crate::models::goal::VISIT_PREFIX;
 
 const MAX_STEPS: usize = 10;
 const MAX_ROWS: usize = 10;
+/// The longest path of an event has 2,000 bytes.
+const MAX_STEP: usize = 2_100;
+const MAX_STARS: usize = 10;
 /// The actions of one visit that the server reads. A longer visit is not a person.
 const MAX_ACTIONS: usize = 1_000;
 
@@ -32,6 +35,16 @@ impl Path {
     pub fn check(&self) -> Result<(), String> {
         if self.steps.is_empty() || self.steps.len() > MAX_STEPS {
             return Err(format!("A journey must have 1 to {MAX_STEPS} steps."));
+        }
+        // A guest can send a journey. The server compares each step with each action.
+        if self
+            .steps
+            .iter()
+            .any(|step| step.len() > MAX_STEP || step.matches('*').count() > MAX_STARS)
+        {
+            return Err(format!(
+                "A step can have {MAX_STEP} bytes and {MAX_STARS} signs of the type *."
+            ));
         }
 
         Ok(())

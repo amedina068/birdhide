@@ -184,6 +184,9 @@ async fn a_journey_shows_the_next_action_of_each_visit(app: Application) -> lara
         assert_eq!(response.json(), answer);
     }
     ask(json!([]), false).await.assert_bad_request();
+    for step in ["*".repeat(11), "a".repeat(2_101)] {
+        ask(json!(["Visit /", step]), false).await.assert_bad_request();
+    }
     app.post(&url).json(json!({})).await.assert_not_found();
 
     Ok(())
